@@ -2,7 +2,9 @@ defineVariable(int, n);
 defineVariable(int, m);
 defineVariable(int, i);
 defineVariable(int, j);
+defineVariable(int, k);
 defineVariable(int, l);
+defineVariable(float, train_capacity);
 defineVariable(int, current_day);
 defineVariable(int, processing_day);
 defineVariable(Building, building);
@@ -53,7 +55,6 @@ defineVariable(int, clicked_object_id);
 defineArray(char[2048], text);
 defineArray(char[256], temp_string_buf);
 defineVariable(char, NEWLINE);
-defineVariable(int, debug_workplace_id);
 
 defineVariable(Person, worker);
 defineVariable(int, worker_id);
@@ -178,7 +179,6 @@ defineFunction(CalculateVehicleDemand, float)
                     vehicle_cost = BASE_COST_HORSE;
                     if(vehicle.nBuilding_CurrentID ? vehicle.nBuilding_HomeWorkplaceID & vehicle.nBuilding_CurrentID > 0)
                     {
-                        debug_workplace_id = vehicle.nBuilding_HomeWorkplaceID;
                         vehicle_cost = vehicle_cost * VEHICLE_IDLE_COST;
                         vehicles_in_depot = vehicles_in_depot + 1;
                     }
@@ -208,8 +208,57 @@ defineFunction(CalculateVehicleDemand, float)
             }
             elseif(vehicle.nVehicleType < 6)
             {
-                vehicles_num_trains = vehicles_num_trains + 1;
-                vehicle_cost = BASE_COST_RAIL + COST_RAIL_FACTOR * vehicle_cost;
+                // Rail trains are billed once per train rather than once per
+                // coupled car. The head (locomotive / Track Builder engine) is
+                // charged; the wagons coupled behind it are not.
+                //   - A Track Builder engine (VEHICLESKILL 28) is billed on its
+                //     own capacity only.
+                //   - A cargo train head is billed once, but the per-ton cost is
+                //     scaled by the WHOLE train's load (the sum of its wagons'
+                //     capacity), so a loaded train still costs more than an empty
+                //     locomotive.
+                //   - A wagon (its nTrain_ParentID points at the head) is skipped.
+                j = vehicle.nSkill[0];
+                l = vehicle.nTrain_ParentID;
+                if(j ? 28)
+                {
+                    // Track Builder engine: bill as one train on its own capacity.
+                    vehicles_num_trains = vehicles_num_trains + 1;
+                    vehicle_cost = BASE_COST_RAIL + COST_RAIL_FACTOR * vehicle_cost;
+                }
+                elseif(l > -1 & l < m & !(l ? i))
+                {
+                    // Wagon coupled to a parent (a cargo train or a Track Builder): skip.
+                    vehicle_cost = 0.0;
+                }
+                else()
+                {
+                    // Head of a cargo train, or a standalone rail vehicle.
+                    vehicles_num_trains = vehicles_num_trains + 1;
+                    // Start with the head's own base cost (already /10 for
+                    // passenger transport), then add the base cost of every
+                    // wagon coupled to it (a wagon's nTrain_ParentID is this
+                    // head's index).
+                    train_capacity = vehicle_cost;
+                    for (k=0, k<m, k=k+1)
+                    {
+                        vehicle.GetDataByIndex(k);
+                        if(vehicle.nTrain_ParentID ? i & !(k ? i))
+                        {
+                            if(vehicle.nTransportType ? RESOURCE_TRANSPORT_PASSANGER)
+                            {
+                                train_capacity = train_capacity + vehicle.fResourceCapacity / 10.0;
+                            }
+                            else()
+                            {
+                                train_capacity = train_capacity + vehicle.fResourceCapacity;
+                            }
+                        }
+                    }
+                    // The inner loop overwrote `vehicle`; reload the current one.
+                    vehicle.GetDataByIndex(i);
+                    vehicle_cost = BASE_COST_RAIL + COST_RAIL_FACTOR * train_capacity;
+                }
             }
             elseif(vehicle.nVehicleType ? VEHICLETYPE_SHIP)
             {
@@ -224,7 +273,6 @@ defineFunction(CalculateVehicleDemand, float)
 
             if(vehicle.nBuilding_CurrentID ? vehicle.nBuilding_HomeWorkplaceID & vehicle.nBuilding_CurrentID > 0)
             {
-                debug_workplace_id = vehicle.nBuilding_HomeWorkplaceID;
                 vehicle_cost = vehicle_cost * VEHICLE_IDLE_COST;
                 vehicles_in_depot = vehicles_in_depot + 1;
             }
@@ -979,7 +1027,6 @@ defineFunction(HandleStatisticsWindow,void)
                             strcat(text, "Ships:"); strcat(text, vehicles_num_ships); strcat(text, NEWLINE);
                             strcat(text, "Airplanes:"); strcat(text, vehicles_num_airplanes); strcat(text, NEWLINE);
                             strcat(text, "Vehicles in depot:"); strcat(text, vehicles_in_depot); strcat(text, NEWLINE);
-                            strcat(text, "WP ID:"); strcat(text, debug_workplace_id); strcat(text, NEWLINE);
                             if (m > 5)
                             {
                                 vehicle.GetDataByIndex(5);

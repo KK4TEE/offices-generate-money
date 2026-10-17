@@ -78,7 +78,7 @@ defineFunction(InitSettings, void)
     INTERNAL_DEMAND_FACTOR = 0.02; // Workers needed in offices to serve 1 citizen (0.0 or less disables feature)
     GRACE_CITIZENS = 0; // Demand for services is decreased for your first GRACE_CITIZENS non-dormant citizens
     GRACE_FACTOR = 0.5; // Decrease in demand for your first GRACE_CITIZENS non-dormant citizens
-    SUPPLY_CACHE_DAYS = 3; // Days of supply to cache to smooth out commuting disruptions.
+    SUPPLY_CACHE_DAYS = 5; // Days of supply to cache to smooth out commuting disruptions.
     NUMBER_OF_PRICE_DECREASES = 0; // How many times you've used cheats to divide prices by 100
     CAN_IMPORT_SERVICES = 1; // 1 or more allows importing services; 0 or less forces domestic generation
 
@@ -115,18 +115,18 @@ defineFunction(InitSettings, void)
     BASE_COST_RAIL = 2.0;
     BASE_COST_SHIP = 10.0;
     BASE_COST_AIR = 4.0;
-    BASE_COST_HORSE = 0.25;
+    BASE_COST_HORSE = 0.05; // Note: This is for gameplay reasons even though it bends realism
     
     BASE_COST_SEEDING = 1.25;
     BASE_COST_HARVESTING = 1.25;
     BASE_COST_SNOWPLOWING = 1.5;
-    BASE_COST_PERSONAL = 0.02;
+    BASE_COST_PERSONAL = 0.002;
     
     // Administrative cost needed by each vehicle per 1t of resources or 10 passengers
-    COST_ROAD_FACTOR = 0.02;
-    COST_RAIL_FACTOR = 0.002;
-    COST_SHIP_FACTOR = 0.0002;
-    COST_AIR_FACTOR = 0.05;
+    COST_ROAD_FACTOR = 0.002;
+    COST_RAIL_FACTOR = 0.0002;
+    COST_SHIP_FACTOR = 0.00002;
+    COST_AIR_FACTOR = 0.005;
 
     // =========================================================================
     // BUREAUCRACY & CONSTRUCTION PERMITS MOD
@@ -160,7 +160,7 @@ defineFunction(InitSettings, void)
 
     // --- Buffer & Penalties ---
     // How many days of active construction demand the Permit Cache can hold to smooth out fluctuations
-    PERMIT_CACHE_DAYS = 3.0;
+    PERMIT_CACHE_DAYS = 5.0;
 
     // Daily drain on health for citizens living/working in a permanently "rushed" building
     PERMIT_PENALTY_HEALTH_DRAIN = 0.001; 
