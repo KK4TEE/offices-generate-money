@@ -60,6 +60,7 @@ defineVariable(Person, worker);
 defineVariable(int, worker_id);
 defineVariable(float, service_scale);
 defineVariable(float, bld_services); 
+defineVariable(int, role_default_moved);
 defineVariable(float, demand); 
 defineVariable(float, supply); 
 
@@ -92,6 +93,8 @@ defineVariable(float, supply_regular_police);
 defineVariable(float, supply_flex);
 defineVariable(float, supply_civic);
 defineVariable(float, supply_permit);
+defineVariable(float, supply_role_civic);
+defineVariable(float, supply_role_permit);
 
 defineVariable(float, tick_supply_flex);
 defineVariable(float, tick_supply_civic);
@@ -139,13 +142,14 @@ defineVariable(int, count_construction_offices);
 
 defineVariable(int, roll);
 defineVariable(float, float_roll);
-defineVariable(int, cmp_res);
 
 defineArray(char[64], tag_buf);
 defineArray(char[64], tag_under_construction);
 defineArray(char[64], tag_rushed);
 defineArray(char[64], tag_clean);
 defineArray(char[64], tag_empty);
+
+include("include/office_roles.txt");
 
 
 defineFunction(CalculateVehicleDemand, float)
@@ -391,6 +395,8 @@ defineFunction(CalculateSupplies, void)
     supply_flex = 0.0;
     supply_civic = 0.0;
     supply_permit = 0.0;
+    supply_role_civic = 0.0;
+    supply_role_permit = 0.0;
     admin_pool = 0.0;
     
     supply_city_hall = 0.0;
@@ -509,6 +515,68 @@ defineFunction(CalculateSupplies, void)
                 supply_regular_police = supply_regular_police + bld_services;
             }
 
+            // Role override: move this building's already-counted default
+            // contribution into the bucket chosen by its role tag. Untagged
+            // buildings keep the default routing above unchanged.
+            if (bld_services > 0.0)
+            {
+                Building_GetCharTag(i, tag_buf);
+                role_code = RoleCodeOfTag();
+                if (role_code > 0)
+                {
+                    role_default_moved = 0;
+                    if (building.nType ? BUILDINGTYPE_CITYHALL)
+                    {
+                        supply_flex = supply_flex - bld_services;
+                        supply_city_hall = supply_city_hall - bld_services;
+                        role_default_moved = 1;
+                    }
+                    elseif (building.nType ? BUILDINGTYPE_UNIVERSITY & building.nSubType ? BUILDINGSUBTYPE_SOVIET)
+                    {
+                        supply_civic = supply_civic - bld_services;
+                        supply_party_hq = supply_party_hq - bld_services;
+                        role_default_moved = 1;
+                    }
+                    elseif (building.nType ? BUILDINGTYPE_SECRET_POLICE & building.nVehiclesWorkingNum < 1)
+                    {
+                        supply_civic = supply_civic - bld_services;
+                        supply_secret_police = supply_secret_police - bld_services;
+                        role_default_moved = 1;
+                    }
+                    elseif (building.nType ? BUILDINGTYPE_AIRPLANE_TOWER)
+                    {
+                        supply_civic = supply_civic - bld_services;
+                        role_default_moved = 1;
+                    }
+                    elseif (building.nType ? BUILDINGTYPE_UNIVERSITY & building.nSubType ? BUILDINGSUBTYPE_TECHNICAL)
+                    {
+                        supply_permit = supply_permit - bld_services;
+                        supply_tech_uni = supply_tech_uni - bld_services;
+                        role_default_moved = 1;
+                    }
+                    elseif (building.nType ? BUILDINGTYPE_POLICE_STATION & building.nVehiclesWorkingNum < 1)
+                    {
+                        supply_permit = supply_permit - bld_services;
+                        supply_regular_police = supply_regular_police - bld_services;
+                        role_default_moved = 1;
+                    }
+
+                    if (role_default_moved ? 1)
+                    {
+                        if (role_code ? 1)
+                        {
+                            supply_civic = supply_civic + bld_services;
+                            supply_role_civic = supply_role_civic + bld_services;
+                        }
+                        elseif (role_code ? 2)
+                        {
+                            supply_permit = supply_permit + bld_services;
+                            supply_role_permit = supply_role_permit + bld_services;
+                        }
+                    }
+                }
+            }
+
             if (building.nType ? BUILDINGTYPE_CONSTRUCTION_OFFICE | building.nType ? BUILDINGTYPE_CONSTRUCTION_OFFICE_RAIL)
             {
                 permit_passive_demand = permit_passive_demand + PERMIT_DEMAND_OFFICE;
@@ -580,11 +648,12 @@ defineFunction(ProcessPermitPenalties, void)
         building.GetDataByIndex(i);
         Building_GetCharTag(i, tag_buf);
 
-        strcmp(tag_buf, tag_empty, cmp_res);
-        if (cmp_res ? 0)
+        strlen(tag_buf, role_len);
+        if (role_len ? 0)
         {
-            if (building.fPercFinished > 0.9999) { Building_SetTagChar(tag_clean, i); }
-            else() { Building_SetTagChar(tag_under_construction, i); }
+            if (building.fPercFinished > 0.9999) { SetStatusTagForBuilding(i, 3); }
+            else() { SetStatusTagForBuilding(i, 1); }
+            Building_GetCharTag(i, tag_buf);
         }
 
         if (building.bConstructionActive ? 1 & daily_unmitigated_permit_deficit > 0.0)
@@ -601,15 +670,16 @@ defineFunction(ProcessPermitPenalties, void)
 
         if (building.fPercFinished > 0.9999)
         {
-            strcmp(tag_buf, tag_under_construction, cmp_res);
-            if (cmp_res ? 0)
+            role_status = StatusCodeOfTag();
+            if (role_status ? 1)
             {
-                if (daily_unmitigated_permit_deficit > 0.0) { Building_SetTagChar(tag_rushed, i); }
-                else() { Building_SetTagChar(tag_clean, i); }
+                if (daily_unmitigated_permit_deficit > 0.0) { SetStatusTagForBuilding(i, 2); }
+                else() { SetStatusTagForBuilding(i, 3); }
+                Building_GetCharTag(i, tag_buf);
             }
 
-            strcmp(tag_buf, tag_rushed, cmp_res);
-            if (cmp_res ? 0)
+            role_status = StatusCodeOfTag();
+            if (role_status ? 2)
             {
                 for (j = 0, j < building.nWorkersNum, j = j + 1)
                 {
@@ -710,13 +780,13 @@ defineFunction(SendToMarket, void, float:ServicesToMarket)
         float_cost_rub = 0.0 - money_rub_add;
 
         if (float_cost_rub < MaxFloat(float_money_rub, 0.0) & CAN_IMPORT_SERVICES > 0) {} 
-        else() { if (market_multiplier_rub > 0.0) { MakePeopleAngry(market_multiplier_rub * ModuleFloat(ServicesToMarket * 1.0 / demand_total)); } }
+        else() { if (market_multiplier_rub > 0.0 & demand_total > 0.0) { MakePeopleAngry(market_multiplier_rub * ModuleFloat(ServicesToMarket * 1.0 / demand_total)); } }
 
         strcpy(tag_buf, money_usd); atof(tag_buf, float_money_usd);
         float_cost_usd = 0.0 - money_usd_add;
 
         if (float_cost_usd < MaxFloat(float_money_usd, 0.0) & CAN_IMPORT_SERVICES > 0) {} 
-        else() { if (market_multiplier_usd > 0.0) { MakePeopleAngry(market_multiplier_usd * ModuleFloat(ServicesToMarket * 1.0 / demand_total)); } }
+        else() { if (market_multiplier_usd > 0.0 & demand_total > 0.0) { MakePeopleAngry(market_multiplier_usd * ModuleFloat(ServicesToMarket * 1.0 / demand_total)); } }
     }
     returnVoid();
 }
@@ -885,26 +955,31 @@ defineFunction(UpdateInformationDisplay, void)
     {
         if(INTERNAL_DEMAND_FACTOR > 0.0 & INFORMATION_SHOWN > 1)
         {
+            // The game's objective panel divides each current value by its
+            // required ("need") value for the progress bar, so a zero need is a
+            // divide-by-zero. Floor every need at a tiny positive value: below
+            // the game's 0.01 threshold the column renders image-only, with no
+            // x/x text and no division.
             if (BUREAUCRACY_ENABLED > 0)
             {
                 Objectives_CreateNewString("services", "Civic | Permits | Flex (Avail/Need)");
                 
                 // 1. Dedicated Civic vs Demand (Uncapped to show surplus)
-                Objective_AddRequirement("services", demand_total * 1.0, "services_icon.png");
+                Objective_AddRequirement("services", MaxFloat(demand_total, 0.001) * 1.0, "services_icon.png");
                 Objective_UpdateRequirement("services", 0, supply_civic * 1.0);
 
                 // 2. Dedicated Permits vs Demand (Uncapped to show surplus)
-                Objective_AddRequirement("services", permit_total_demand * 1.0, "");
+                Objective_AddRequirement("services", MaxFloat(permit_total_demand, 0.001) * 1.0, "");
                 Objective_UpdateRequirement("services", 1, supply_permit * 1.0);
                 
                 // 3. Flex Admin Buffer vs Flex Demand
-                Objective_AddRequirement("services", display_flex_demand * 1.0, "");
+                Objective_AddRequirement("services", MaxFloat(display_flex_demand, 0.001) * 1.0, "");
                 Objective_UpdateRequirement("services", 2, supply_flex * 1.0);
             }
             else()
             {
                 Objectives_CreateNewString("services", "Services");
-                Objective_AddRequirement("services", demand_total * 1.0, "services_icon.png");
+                Objective_AddRequirement("services", MaxFloat(demand_total, 0.001) * 1.0, "services_icon.png");
                 Objective_UpdateRequirement("services", 0, supply * 1.0);
             }
         }
@@ -951,10 +1026,17 @@ defineFunction(HandleStatisticsWindow,void)
                         if (BUREAUCRACY_ENABLED > 0)
                         {
                             strcat(text, "=== ADMIN GENERATION ==="); strcat(text, NEWLINE);
+                            strcat(text, "Building Role: ");
+                            Building_GetCharTag(clicked_object_id, tag_buf);
+                            role_code = RoleCodeOfTag();
+                            if (role_code ? 1) { strcat(text, "Civic Office"); }
+                            elseif (role_code ? 2) { strcat(text, "Maintenance (Permit) Office"); }
+                            else() { strcat(text, "None (Flex default)"); }
+                            strcat(text, NEWLINE);
                             strcat(text, "Dedicated Civic Supply: "); strcat(text, supply_civic); strcat(text, NEWLINE);
-                            strcat(text, "  - HQ: "); strcat(text, supply_party_hq); strcat(text, " | KGB: "); strcat(text, supply_secret_police); strcat(text, NEWLINE);
+                            strcat(text, "  - HQ: "); strcat(text, supply_party_hq); strcat(text, " | KGB: "); strcat(text, supply_secret_police); strcat(text, " | Marked: "); strcat(text, supply_role_civic); strcat(text, NEWLINE);
                             strcat(text, "Dedicated Permit Supply: "); strcat(text, supply_permit); strcat(text, NEWLINE);
-                            strcat(text, "  - Tech Uni: "); strcat(text, supply_tech_uni); strcat(text, " | Police: "); strcat(text, supply_regular_police); strcat(text, NEWLINE);
+                            strcat(text, "  - Tech Uni: "); strcat(text, supply_tech_uni); strcat(text, " | Police: "); strcat(text, supply_regular_police); strcat(text, " | Marked: "); strcat(text, supply_role_permit); strcat(text, NEWLINE);
                             strcat(text, "Flex Supply (City Halls): "); strcat(text, supply_flex); strcat(text, NEWLINE);
 
                             strcat(text, NEWLINE);
@@ -1067,6 +1149,10 @@ defineFunction(CorrectForTimeDilation, void)
 
     if (game_speed > 2 & rub_sum2 ? 0.0 & usd_sum2 ? 0.0)
     {
+        // Fast-forward (speed 3/4): the per-tick loop above skipped the
+        // waterfall, so process the whole day in one pass here (time_factor
+        // = 1.0). ProcessAdminWaterfall() -> SendToMarket() -> BillAccounts()
+        // already bills the entire day's trade, so no true-up is needed.
         time_factor = 1.0;
         
         demand_total_vehicles = CalculateVehicleDemand();
@@ -1077,9 +1163,12 @@ defineFunction(CorrectForTimeDilation, void)
 
         ProcessAdminWaterfall();
     }
-
-    if (time_factor > 0.0)
+    elseif (time_factor > 0.0)
     {
+        // Only the per-tick loop ran (speed 1 or 2). Its per-tick time_factors
+        // sum to less than a full day, so reconcile the unaccounted remainder
+        // here. This must NOT run after the fast-forward branch above, which
+        // already billed the whole day.
         rub_true_up = rub_sum2 * time_factor;
         usd_true_up = usd_sum2 * time_factor;
         BillAccounts(rub_true_up, usd_true_up);
@@ -1132,10 +1221,7 @@ defineFunction(Money, void, float:rub, float:usd)
         if(START_YEAR ? 0) { START_YEAR = year; }
     }
 
-    strcpy(tag_under_construction, "uc");
-    strcpy(tag_rushed, "rushed_build");
-    strcpy(tag_clean, "clean_build");
-    strcpy(tag_empty, "");
+    InitTagStrings();
 
     while (1 ? 1)
     {
@@ -1156,6 +1242,14 @@ defineFunction(Money, void, float:rub, float:usd)
         {
             Date_GetCurrentDate_D365Y(current_day, year);
             Script_GetGameTime(game_time);
+
+            if (ROLE_KEYBIND_ENABLED > 0 & BUREAUCRACY_ENABLED > 0)
+            {
+                Scenario_GetUserInput("BUILDING_MIRROR", role_key_state);
+                if (role_key_state ? 1 & !(role_key_prev ? 1)) { CycleSelectedRole(); }
+                role_key_prev = role_key_state;
+            }
+
             if(game_time - game_time_prev > 2.5)
             {
                 Script_EnterCriticalSection();

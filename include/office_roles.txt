@@ -1,0 +1,289 @@
+// =========================================================================
+// OFFICE ROLE MARKERS
+// =========================================================================
+// A building can be re-tasked with a custom tag so the admin services its
+// workers generate feed a chosen bucket instead of the building type's
+// default bucket.
+//
+// Tag format: <status>|<role>
+//   status: "uc", "rushed_build", "clean_build"
+//   role:   "|civic", "|permit"  (absent = default routing)
+//
+// The status prefix is the mod's existing construction/rush marker, so a
+// role tag keeps the rushed-building penalties. Building tags are saved in
+// the savegame (buildings_game.bin, fixed-size UTF-16 fields), so role
+// markers survive save/load and a stop/start of the mod.
+
+defineArray(char[64], tag_role_civic);
+defineArray(char[64], tag_role_permit);
+defineArray(char[64], role_tag_buf);
+defineArray(char[512], role_msg_buf);
+
+defineVariable(int, role_code);
+defineVariable(int, role_status);
+defineVariable(int, role_idx);
+defineVariable(int, role_len);
+defineVariable(int, role_building_id);
+defineVariable(int, role_window_id);
+defineVariable(int, role_wait_ticks);
+defineVariable(int, role_applied);
+defineVariable(int, role_count);
+defineVariable(int, role_key_state);
+defineVariable(int, role_key_prev);
+defineVariable(vec3, role_vec);
+
+defineFunction(InitRoleTags, void)
+{
+    strcpy(tag_role_civic, "|civic");
+    strcpy(tag_role_permit, "|permit");
+    role_key_state = 0;
+    role_key_prev = 0;
+    returnVoid();
+}
+
+// Initialises the status tags plus the role suffixes. Used by both the
+// long-running mod (Money) and the one-shot marker scripts.
+defineFunction(InitTagStrings, void)
+{
+    strcpy(tag_under_construction, "uc");
+    strcpy(tag_rushed, "rushed_build");
+    strcpy(tag_clean, "clean_build");
+    strcpy(tag_empty, "");
+    InitRoleTags();
+    returnVoid();
+}
+
+// Shows a one-shot message. Static messages use Window_ShowText (the pattern
+// workshop scripts use for "No building selected"-style feedback); the dynamic
+// cleared-count message uses Window_ShowCharArray because Window_ShowText only
+// accepts string literals. Both are owned by the game UI and stay readable
+// after the marker script calls end(). Window_ShowCharArray is capped at 250
+// characters, so the dynamic message is kept short.
+// kind: 0 = bureaucracy disabled, 1 = no valid building, 2 = cleared count.
+defineFunction(ShowRoleWindow, void, int:kind, int:count)
+{
+    if (kind ? 1)
+    {
+        Window_ShowText("Office Roles: No finished admin office selected. Select a City Hall, Party HQ, Technical University, Police Station, Secret Police or Airplane Tower, then launch the marker again.");
+    }
+    elseif (kind ? 2)
+    {
+        strcpy(role_msg_buf, "Office Roles: Cleared ");
+        strcat(role_msg_buf, count);
+        strcat(role_msg_buf, " office role marker(s).");
+        Window_ShowCharArray(role_msg_buf);
+    }
+    else()
+    {
+        Window_ShowText("Office Roles: Role markers need BUREAUCRACY_ENABLED = 1 in settings.txt.");
+    }
+
+    returnVoid();
+}
+
+// 0 = default, 1 = civic, 2 = permit. Reads tag_buf.
+defineFunction(RoleCodeOfTag, int)
+{
+    strstr(tag_buf, tag_role_civic, role_idx);
+    if (role_idx > -1) { return(1); }
+
+    strstr(tag_buf, tag_role_permit, role_idx);
+    if (role_idx > -1) { return(2); }
+
+    return(0);
+}
+
+// 1 = under construction, 2 = rushed, 3 = clean, 0 = empty/unknown.
+// Reads tag_buf. Prefix matching keeps the role suffix out of the way.
+defineFunction(StatusCodeOfTag, int)
+{
+    strstr(tag_buf, tag_under_construction, role_idx);
+    if (role_idx ? 0) { return(1); }
+
+    strstr(tag_buf, tag_rushed, role_idx);
+    if (role_idx ? 0) { return(2); }
+
+    strstr(tag_buf, tag_clean, role_idx);
+    if (role_idx ? 0) { return(3); }
+
+    return(0);
+}
+
+// Builds "<status>|<role>" in role_tag_buf.
+defineFunction(BuildRoleTagText, void, int:status, int:role)
+{
+    if (status ? 1) { strcpy(role_tag_buf, tag_under_construction); }
+    elseif (status ? 2) { strcpy(role_tag_buf, tag_rushed); }
+    else() { strcpy(role_tag_buf, tag_clean); }
+
+    if (role ? 1) { strcat(role_tag_buf, tag_role_civic); }
+    elseif (role ? 2) { strcat(role_tag_buf, tag_role_permit); }
+    returnVoid();
+}
+
+// Rewrites only the status prefix, preserving the role suffix in tag_buf.
+defineFunction(SetStatusTagForBuilding, void, int:id, int:status)
+{
+    role_code = RoleCodeOfTag();
+    BuildRoleTagText(status, role_code);
+    Building_SetTagChar(role_tag_buf, id);
+    returnVoid();
+}
+
+// True when the currently loaded `building` generates admin supply.
+defineFunction(IsAdminOfficeType, int)
+{
+    if (building.nType ? BUILDINGTYPE_CITYHALL) { return(1); }
+    if (building.nType ? BUILDINGTYPE_SECRET_POLICE) { return(1); }
+    if (building.nType ? BUILDINGTYPE_UNIVERSITY)
+    {
+        // Only Party HQ (Soviet) and Technical University generate admin
+        // supply; other university subtypes (e.g. Medical) do not.
+        if (building.nSubType ? BUILDINGSUBTYPE_SOVIET | building.nSubType ? BUILDINGSUBTYPE_TECHNICAL) { return(1); }
+        return(0);
+    }
+    if (building.nType ? BUILDINGTYPE_POLICE_STATION) { return(1); }
+    if (building.nType ? BUILDINGTYPE_AIRPLANE_TOWER) { return(1); }
+    return(0);
+}
+
+// Sets a role on a finished building, preserving a rushed status.
+defineFunction(SetBuildingRole, void, int:id, int:role)
+{
+    Building_GetCharTag(id, tag_buf);
+    role_status = StatusCodeOfTag();
+
+    // The caller only marks finished buildings, so an empty or stale
+    // under-construction tag is normalised to "clean_build".
+    if (role_status ? 0) { role_status = 3; }
+    if (role_status ? 1) { role_status = 3; }
+
+    BuildRoleTagText(role_status, role);
+    Building_SetTagChar(role_tag_buf, id);
+    returnVoid();
+}
+
+// Script-launch-button flow: wait for an office building window to be
+// topmost, then mark it. This works whether the Scripts panel closes
+// before or after the script starts.
+defineFunction(ApplyRoleToSelectedBuilding, void, int:role)
+{
+    if (BUREAUCRACY_ENABLED <= 0)
+    {
+        ShowRoleWindow(0, 0);
+        returnVoid();
+    }
+
+    role_wait_ticks = 0;
+    role_applied = 0;
+
+    while (role_wait_ticks < 300 & !(role_applied ? 1))
+    {
+        Script_EnterCriticalSection();
+        Window_GetLastWindow(role_window_id);
+        if (role_window_id > -1)
+        {
+            window.GetDataByIndex(role_window_id);
+            if (window.nValidRead & window.nReferenceObjectType ? SOVIET_OBJECT_BUILDING)
+            {
+                role_building_id = window.nRefObjectIndex;
+                building.GetDataByIndex(role_building_id);
+                if (building.nValidRead & building.fPercFinished > 0.9999 & !(building.nSubType ? BUILDINGSUBTYPE_ROAD) & IsAdminOfficeType())
+                {
+                    SetBuildingRole(role_building_id, role);
+                    role_vec = building.vPosition;
+                    role_applied = 1;
+                }
+            }
+        }
+        Script_LeaveCriticalSection();
+
+        if (!(role_applied ? 1))
+        {
+            Script_Sleep(0.1);
+            role_wait_ticks = role_wait_ticks + 1;
+        }
+    }
+
+    if (role_applied ? 1)
+    {
+        if (role ? 1) { Notification_CreateNewStringPic("Office Roles", "Marked as Civic Office.", "services_icon.png", role_vec); }
+        elseif (role ? 2) { Notification_CreateNewStringPic("Office Roles", "Marked as Maintenance (Permit) Office.", "services_icon.png", role_vec); }
+    }
+    else()
+    {
+        ShowRoleWindow(1, 0);
+    }
+    returnVoid();
+}
+
+defineFunction(ClearAllRoleMarkers, void)
+{
+    role_count = 0;
+
+    Script_EnterCriticalSection();
+    Building_GetNumberOfBuildings(n);
+    for (i=0, i<n, i=i+1)
+    {
+        Building_GetCharTag(i, tag_buf);
+        role_code = RoleCodeOfTag();
+        if (role_code > 0)
+        {
+            role_status = StatusCodeOfTag();
+            if (role_status ? 0) { strcpy(role_tag_buf, tag_empty); }
+            else() { BuildRoleTagText(role_status, 0); }
+            Building_SetTagChar(role_tag_buf, i);
+            role_count = role_count + 1;
+        }
+    }
+    Script_LeaveCriticalSection();
+
+    ShowRoleWindow(2, role_count);
+    returnVoid();
+}
+
+// Keybind prototype: default -> civic -> permit -> default on the building
+// whose window is topmost. Uses the BUILDING_MIRROR control (T by default),
+// which is harmless while a building window is open.
+defineFunction(CycleSelectedRole, void)
+{
+    role_applied = 0;
+
+    Script_EnterCriticalSection();
+    Window_GetLastWindow(role_window_id);
+    if (role_window_id > -1)
+    {
+        window.GetDataByIndex(role_window_id);
+        if (window.nValidRead & window.nReferenceObjectType ? SOVIET_OBJECT_BUILDING)
+        {
+            role_building_id = window.nRefObjectIndex;
+            building.GetDataByIndex(role_building_id);
+            if (building.nValidRead & building.fPercFinished > 0.9999 & IsAdminOfficeType())
+            {
+                Building_GetCharTag(role_building_id, tag_buf);
+                role_code = RoleCodeOfTag();
+                role_code = role_code + 1;
+                if (role_code > 2) { role_code = 0; }
+
+                role_status = StatusCodeOfTag();
+                if (role_status ? 0) { role_status = 3; }
+                if (role_status ? 1) { role_status = 3; }
+
+                BuildRoleTagText(role_status, role_code);
+                Building_SetTagChar(role_tag_buf, role_building_id);
+
+                role_vec = building.vPosition;
+                role_applied = 1;
+            }
+        }
+    }
+    Script_LeaveCriticalSection();
+
+    if (role_applied ? 1)
+    {
+        if (role_code ? 1) { Notification_CreateNewStringPic("Office Roles", "Role: Civic Office.", "services_icon.png", role_vec); }
+        elseif (role_code ? 2) { Notification_CreateNewStringPic("Office Roles", "Role: Maintenance (Permit) Office.", "services_icon.png", role_vec); }
+        else() { Notification_CreateNewStringPic("Office Roles", "Role: cleared (default routing).", "services_icon.png", role_vec); }
+    }
+    returnVoid();
+}

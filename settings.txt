@@ -45,6 +45,7 @@ defineVariable(int, DEBUG_MODE_ENABLED);
 // BUREAUCRACY & PERMITS: VARIABLE DECLARATIONS
 // =========================================================================
 defineVariable(int, BUREAUCRACY_ENABLED);
+defineVariable(int, ROLE_KEYBIND_ENABLED);
 defineVariable(float, FLEX_SUPPLY_CITYHALL);
 defineVariable(float, PERMIT_SUPPLY_TECH_STAFF);
 defineVariable(float, PERMIT_SUPPLY_TECH_PROF);
@@ -134,6 +135,13 @@ defineFunction(InitSettings, void)
     
     // Master Toggle: 1 to enable the Bureaucracy mod, 0 to completely disable it.
     BUREAUCRACY_ENABLED = 1; 
+
+    // Prototype keybind: 1 lets you press the BUILDING_MIRROR key (T by
+    // default) while an office building window is open to cycle its role:
+    // default -> civic -> permit -> default. The script-menu marker buttons
+    // are the primary way to set roles; leave this off if T conflicts with
+    // another mod.
+    ROLE_KEYBIND_ENABLED = 0;
 
     // --- Supply Generation (Admin Pool) ---
     // Supply flex block generated per generic worker in a City Hall
