@@ -16,8 +16,9 @@ defineVariable(float, factor);
 defineVariable(float, price_inertia);
 defineVariable(int, population);
 defineVariable(float, demand_total);
-defineVariable(float, demand_total_civics);
-defineVariable(float, demand_total_vehicles);
+defineVariable(float, demand_civic);
+defineVariable(float, demand_operators);
+defineVariable(float, demand_staff);
 defineVariable(float, demand_vehicles);
 defineVariable(float, vehicle_cost);
 defineVariable(int, vehicles_in_depot);
@@ -52,7 +53,7 @@ defineVariable(int, window_id);
 defineVariable(int, window_exists);
 defineVariable(Window, window);
 defineVariable(int, clicked_object_id);
-defineArray(char[2048], text);
+defineArray(char[8192], text);
 defineArray(char[256], temp_string_buf);
 defineVariable(char, NEWLINE);
 
@@ -60,7 +61,6 @@ defineVariable(Person, worker);
 defineVariable(int, worker_id);
 defineVariable(float, service_scale);
 defineVariable(float, bld_services); 
-defineVariable(int, role_default_moved);
 defineVariable(float, demand); 
 defineVariable(float, supply); 
 
@@ -89,18 +89,28 @@ defineVariable(float, supply_party_hq);
 defineVariable(float, supply_tech_uni);
 defineVariable(float, supply_secret_police);
 defineVariable(float, supply_regular_police);
+defineVariable(float, supply_airplane_tower);
+defineVariable(float, supply_airplane_raw);
 
-defineVariable(float, supply_flex);
+defineVariable(float, supply_reserve);
 defineVariable(float, supply_civic);
 defineVariable(float, supply_permit);
+defineVariable(float, supply_staff);
+defineVariable(float, supply_operators);
 defineVariable(float, supply_role_civic);
 defineVariable(float, supply_role_permit);
+defineVariable(float, supply_role_staff);
+defineVariable(float, supply_role_operators);
 
-defineVariable(float, tick_supply_flex);
+defineVariable(float, tick_supply_reserve);
 defineVariable(float, tick_supply_civic);
 defineVariable(float, tick_supply_permit);
+defineVariable(float, tick_supply_staff);
+defineVariable(float, tick_supply_operators);
 defineVariable(float, leftover_civic);
 defineVariable(float, leftover_permit);
+defineVariable(float, leftover_staff);
+defineVariable(float, leftover_operators);
 
 defineVariable(float, permit_passive_demand);
 defineVariable(float, permit_active_demand);
@@ -108,34 +118,57 @@ defineVariable(float, permit_total_demand);
 defineVariable(float, tick_permit_passive);
 defineVariable(float, tick_permit_active);
 defineVariable(float, tick_permit_demand);
-defineVariable(float, tick_civic_demand);
+defineVariable(float, tick_demand_civic);
+defineVariable(float, tick_demand_staff);
+defineVariable(float, tick_demand_operators);
 defineVariable(float, permit_deficit);
+defineVariable(float, staff_deficit);
+defineVariable(float, operators_deficit);
 
-// Dual Caches
+// Per-category supply caches
 defineVariable(float, civic_cache);
 defineVariable(float, civic_cache_capacity);
 defineVariable(float, permit_cache);
 defineVariable(float, permit_cache_capacity);
+defineVariable(float, staff_cache);
+defineVariable(float, staff_cache_capacity);
+defineVariable(float, operators_cache);
+defineVariable(float, operators_cache_capacity);
 
 defineVariable(float, export_surplus);
 defineVariable(float, civic_deficit);
 defineVariable(float, unmitigated_civic);
 defineVariable(float, unmitigated_permit);
+defineVariable(float, unmitigated_staff);
+defineVariable(float, unmitigated_operators);
 defineVariable(float, fraction_cache);
 defineVariable(float, market_trade);
 defineVariable(float, legacy_difference);
 
 defineVariable(float, daily_unmitigated_civic_deficit);
 defineVariable(float, daily_unmitigated_permit_deficit);
+defineVariable(float, daily_unmitigated_staff_deficit);
+defineVariable(float, daily_unmitigated_operators_deficit);
 defineVariable(float, daily_permit_demand);
 defineVariable(float, permit_deficit_ratio);
 
 // UI Tracking Variables
-defineVariable(float, display_flex_demand);
-defineVariable(float, flex_to_civic);
-defineVariable(float, flex_to_permit);
-defineVariable(float, flex_surplus);
+defineVariable(float, display_reserve_demand);
+defineVariable(float, reserve_to_operators);
+defineVariable(float, reserve_to_staff);
+defineVariable(float, reserve_to_civic);
+defineVariable(float, reserve_to_permit);
+defineVariable(float, reserve_surplus);
 defineVariable(float, temp_trade);
+
+// Transit staffing and role-routing helpers
+defineVariable(Storage, storage);
+defineVariable(float, station_capacity);
+defineVariable(int, station_attendants);
+defineVariable(float, airplane_to_operators);
+defineVariable(float, airplane_to_staff);
+defineVariable(int, ceil_value_int);
+defineVariable(float, ceil_value_float);
 
 defineVariable(int, count_active_sites);
 defineVariable(int, count_construction_offices);
@@ -152,7 +185,16 @@ defineArray(char[64], tag_empty);
 include("include/office_roles.txt");
 
 
-defineFunction(CalculateVehicleDemand, float)
+defineFunction(CeilFloatToInt, int, float:x)
+{
+    if (x <= 0.0) { return(0); }
+    ceil_value_float = x;
+    ceil_value_int = ModuleInt(ceil_value_float);
+    if (ceil_value_float > ceil_value_int * 1.0) { ceil_value_int = ceil_value_int + 1; }
+    return(ceil_value_int);
+}
+
+defineFunction(CalculateOperatorDemand, float)
 {
     Vehicle_GetNumberOfVehicles(m);
     vehicles_in_depot = 0;
@@ -392,19 +434,28 @@ defineFunction(CalculateSupply, float)
 
 defineFunction(CalculateSupplies, void)
 {
-    supply_flex = 0.0;
+    Building_GetNumberOfBuildings(n);
+
+    supply_reserve = 0.0;
     supply_civic = 0.0;
     supply_permit = 0.0;
+    supply_staff = 0.0;
+    supply_operators = 0.0;
     supply_role_civic = 0.0;
     supply_role_permit = 0.0;
+    supply_role_staff = 0.0;
+    supply_role_operators = 0.0;
+    supply_airplane_raw = 0.0;
+    supply_airplane_tower = 0.0;
     admin_pool = 0.0;
-    
+
     supply_city_hall = 0.0;
     supply_party_hq = 0.0;
     supply_tech_uni = 0.0;
     supply_secret_police = 0.0;
     supply_regular_police = 0.0;
-    
+
+    demand_staff = 0.0;
     permit_passive_demand = 0.0;
     permit_active_demand = 0.0;
     count_active_sites = 0;
@@ -412,46 +463,62 @@ defineFunction(CalculateSupplies, void)
 
     for (i=0, i<n, i=i+1)
     {
-        bld_services = 0.0; 
+        bld_services = 0.0;
         building.GetDataByIndex(i);
+
+        // Passenger stations create Building Staff demand. Read the capacity
+        // from the station's own transport storage so modded stations work
+        // without a hardcoded capacity table. This check intentionally runs
+        // outside the road-subtype filter below: a station may carry a
+        // transport subtype while still being a passenger building.
+        if (building.fPercFinished > 0.9999 & building.nType ? BUILDINGTYPE_PASSANGER_STATION)
+        {
+            station_capacity = 0.0;
+            for (j=0, j<building.nStorageNum, j=j+1)
+            {
+                storage.GetStorageResourceFromBuilding(i, j);
+                if (storage.nValidRead & storage.nStorageType ? RESOURCE_TRANSPORT_PASSANGER)
+                {
+                    station_capacity = station_capacity + storage.fCapacity;
+                }
+            }
+
+            if (station_capacity >= STAFF_ATTENDANT_THRESHOLD)
+            {
+                station_attendants = CeilFloatToInt(station_capacity / STAFF_PASSENGERS_PER_ATTENDANT);
+                demand_staff = demand_staff + station_attendants * STAFF_DEMAND_PER_ATTENDANT;
+            }
+        }
 
         if (!(building.nSubType ? BUILDINGSUBTYPE_ROAD) & building.fPercFinished > 0.9999)
         {
-            if(building.nType ? BUILDINGTYPE_CITYHALL)
+            if (building.nType ? BUILDINGTYPE_CITYHALL)
             {
                 for (j=0, j<building.nWorkersNum, j=j+1)
                 {
                     Building_Workers_GetID(i, j, worker_id);
                     worker.GetDataByIndex(worker_id);
-                    service_scale = FLEX_SUPPLY_CITYHALL;
+                    service_scale = RESERVE_SUPPLY_CITYHALL;
                     if (worker.fEducation>1.999) { service_scale = service_scale * UNIVERSITY_DEGREE_MULTIPLIER; }
                     bld_services = bld_services + service_scale;
                 }
-                if(building.fEletric_Voltage < 0.9 & game.EletricityLevel > 0) { bld_services = bld_services * NO_POWER_FACTOR; }
-                if(building.fWater_CurrentDrinkAmount < 0.001 & game.WaterManagement > 0) { bld_services = bld_services * NO_WATER_FACTOR; }
-                supply_flex = supply_flex + bld_services;
-                supply_city_hall = supply_city_hall + bld_services;
             }
-            elseif(building.nType ? BUILDINGTYPE_UNIVERSITY & building.nSubType ? BUILDINGSUBTYPE_SOVIET)
+            elseif (building.nType ? BUILDINGTYPE_UNIVERSITY & building.nSubType ? BUILDINGSUBTYPE_SOVIET)
             {
                 for (j=0, j<building.nWorkersNum, j=j+1)
                 {
                     Building_Workers_GetID(i, j, worker_id);
                     worker.GetDataByIndex(worker_id);
                     if (worker.bWorkplaceAsProfesor ? 1) { bld_services = bld_services + CIVIC_SUPPLY_PARTY_HQ; }
-                    else() 
-                    { 
+                    else()
+                    {
                         service_scale = CIVIC_SUPPLY_PARTY_HQ * 0.5;
                         if (worker.fEducation>1.999) { service_scale = service_scale * UNIVERSITY_DEGREE_MULTIPLIER; }
-                        bld_services = bld_services + service_scale; 
-                    } 
+                        bld_services = bld_services + service_scale;
+                    }
                 }
-                if(building.fEletric_Voltage < 0.9 & game.EletricityLevel > 0) { bld_services = bld_services * NO_POWER_FACTOR; }
-                if(building.fWater_CurrentDrinkAmount < 0.001 & game.WaterManagement > 0) { bld_services = bld_services * NO_WATER_FACTOR; }
-                supply_civic = supply_civic + bld_services;
-                supply_party_hq = supply_party_hq + bld_services;
             }
-            elseif(building.nType ? BUILDINGTYPE_SECRET_POLICE & building.nVehiclesWorkingNum < 1)
+            elseif (building.nType ? BUILDINGTYPE_SECRET_POLICE & building.nVehiclesWorkingNum < 1)
             {
                 for (j=0, j<building.nWorkersNum, j=j+1)
                 {
@@ -459,12 +526,8 @@ defineFunction(CalculateSupplies, void)
                     worker.GetDataByIndex(worker_id);
                     bld_services = bld_services + CIVIC_SUPPLY_SECRET_POLICE;
                 }
-                if(building.fEletric_Voltage < 0.9 & game.EletricityLevel > 0) { bld_services = bld_services * NO_POWER_FACTOR; }
-                if(building.fWater_CurrentDrinkAmount < 0.001 & game.WaterManagement > 0) { bld_services = bld_services * NO_WATER_FACTOR; }
-                supply_civic = supply_civic + bld_services;
-                supply_secret_police = supply_secret_police + bld_services;
             }
-            elseif(building.nType ? BUILDINGTYPE_AIRPLANE_TOWER)
+            elseif (building.nType ? BUILDINGTYPE_AIRPLANE_TOWER)
             {
                 for (j=0, j<building.nWorkersNum, j=j+1)
                 {
@@ -472,107 +535,99 @@ defineFunction(CalculateSupplies, void)
                     worker.GetDataByIndex(worker_id);
                     bld_services = bld_services + CIVIC_SUPPLY_BASE_UNIVERSITY;
                 }
-                if(building.fEletric_Voltage < 0.9 & game.EletricityLevel > 0) { bld_services = bld_services * NO_POWER_FACTOR; }
-                if(building.fWater_CurrentDrinkAmount < 0.001 & game.WaterManagement > 0) { bld_services = bld_services * NO_WATER_FACTOR; }
-                supply_civic = supply_civic + bld_services;
             }
-            elseif(building.nType ? BUILDINGTYPE_UNIVERSITY & building.nSubType ? BUILDINGSUBTYPE_TECHNICAL)
+            elseif (building.nType ? BUILDINGTYPE_UNIVERSITY & building.nSubType ? BUILDINGSUBTYPE_TECHNICAL)
             {
                 for (j=0, j<building.nWorkersNum, j=j+1)
                 {
                     Building_Workers_GetID(i, j, worker_id);
                     worker.GetDataByIndex(worker_id);
                     if (worker.bWorkplaceAsProfesor ? 1) { bld_services = bld_services + PERMIT_SUPPLY_TECH_PROF; }
-                    else() 
-                    { 
+                    else()
+                    {
                         service_scale = PERMIT_SUPPLY_TECH_STAFF;
                         if (worker.fEducation>1.999) { service_scale = service_scale * UNIVERSITY_DEGREE_MULTIPLIER; }
-                        bld_services = bld_services + service_scale; 
+                        bld_services = bld_services + service_scale;
                     }
                 }
-                if(building.fEletric_Voltage < 0.9 & game.EletricityLevel > 0) { bld_services = bld_services * NO_POWER_FACTOR; }
-                if(building.fWater_CurrentDrinkAmount < 0.001 & game.WaterManagement > 0) { bld_services = bld_services * NO_WATER_FACTOR; }
-                supply_permit = supply_permit + bld_services;
-                supply_tech_uni = supply_tech_uni + bld_services;
             }
-            elseif(building.nType ? BUILDINGTYPE_POLICE_STATION & building.nVehiclesWorkingNum < 1)
+            elseif (building.nType ? BUILDINGTYPE_POLICE_STATION & building.nVehiclesWorkingNum < 1)
             {
                 for (j=0, j<building.nWorkersNum, j=j+1)
                 {
                     Building_Workers_GetID(i, j, worker_id);
                     worker.GetDataByIndex(worker_id);
                     if (worker.bWorkplaceAsProfesor ? 1) { bld_services = bld_services + PERMIT_SUPPLY_POLICE_DETECTIVE; }
-                    else() 
+                    else()
                     {
                         service_scale = PERMIT_SUPPLY_POLICE_OFFICER;
                         if (worker.fEducation>1.999) { service_scale = service_scale * UNIVERSITY_DEGREE_MULTIPLIER; }
                         bld_services = bld_services + service_scale;
                     }
                 }
-                if(building.fEletric_Voltage < 0.9 & game.EletricityLevel > 0) { bld_services = bld_services * NO_POWER_FACTOR; }
-                if(building.fWater_CurrentDrinkAmount < 0.001 & game.WaterManagement > 0) { bld_services = bld_services * NO_WATER_FACTOR; }
-                supply_permit = supply_permit + bld_services;
-                supply_regular_police = supply_regular_police + bld_services;
             }
 
-            // Role override: move this building's already-counted default
-            // contribution into the bucket chosen by its role tag. Untagged
-            // buildings keep the default routing above unchanged.
             if (bld_services > 0.0)
             {
+                if(building.fEletric_Voltage < 0.9 & game.EletricityLevel > 0) { bld_services = bld_services * NO_POWER_FACTOR; }
+                if(building.fWater_CurrentDrinkAmount < 0.001 & game.WaterManagement > 0) { bld_services = bld_services * NO_WATER_FACTOR; }
+
                 Building_GetCharTag(i, tag_buf);
                 role_code = RoleCodeOfTag();
+
                 if (role_code > 0)
                 {
-                    role_default_moved = 0;
+                    if (role_code ? 1)
+                    {
+                        supply_civic = supply_civic + bld_services;
+                        supply_role_civic = supply_role_civic + bld_services;
+                    }
+                    elseif (role_code ? 2)
+                    {
+                        supply_permit = supply_permit + bld_services;
+                        supply_role_permit = supply_role_permit + bld_services;
+                    }
+                    elseif (role_code ? 3)
+                    {
+                        supply_staff = supply_staff + bld_services;
+                        supply_role_staff = supply_role_staff + bld_services;
+                    }
+                    elseif (role_code ? 4)
+                    {
+                        supply_operators = supply_operators + bld_services;
+                        supply_role_operators = supply_role_operators + bld_services;
+                    }
+                }
+                else()
+                {
                     if (building.nType ? BUILDINGTYPE_CITYHALL)
                     {
-                        supply_flex = supply_flex - bld_services;
-                        supply_city_hall = supply_city_hall - bld_services;
-                        role_default_moved = 1;
+                        supply_reserve = supply_reserve + bld_services;
+                        supply_city_hall = supply_city_hall + bld_services;
                     }
                     elseif (building.nType ? BUILDINGTYPE_UNIVERSITY & building.nSubType ? BUILDINGSUBTYPE_SOVIET)
                     {
-                        supply_civic = supply_civic - bld_services;
-                        supply_party_hq = supply_party_hq - bld_services;
-                        role_default_moved = 1;
+                        supply_civic = supply_civic + bld_services;
+                        supply_party_hq = supply_party_hq + bld_services;
                     }
                     elseif (building.nType ? BUILDINGTYPE_SECRET_POLICE & building.nVehiclesWorkingNum < 1)
                     {
-                        supply_civic = supply_civic - bld_services;
-                        supply_secret_police = supply_secret_police - bld_services;
-                        role_default_moved = 1;
+                        supply_civic = supply_civic + bld_services;
+                        supply_secret_police = supply_secret_police + bld_services;
                     }
                     elseif (building.nType ? BUILDINGTYPE_AIRPLANE_TOWER)
                     {
-                        supply_civic = supply_civic - bld_services;
-                        role_default_moved = 1;
+                        supply_airplane_raw = supply_airplane_raw + bld_services;
                     }
                     elseif (building.nType ? BUILDINGTYPE_UNIVERSITY & building.nSubType ? BUILDINGSUBTYPE_TECHNICAL)
                     {
-                        supply_permit = supply_permit - bld_services;
-                        supply_tech_uni = supply_tech_uni - bld_services;
-                        role_default_moved = 1;
+                        supply_permit = supply_permit + bld_services;
+                        supply_tech_uni = supply_tech_uni + bld_services;
                     }
                     elseif (building.nType ? BUILDINGTYPE_POLICE_STATION & building.nVehiclesWorkingNum < 1)
                     {
-                        supply_permit = supply_permit - bld_services;
-                        supply_regular_police = supply_regular_police - bld_services;
-                        role_default_moved = 1;
-                    }
-
-                    if (role_default_moved ? 1)
-                    {
-                        if (role_code ? 1)
-                        {
-                            supply_civic = supply_civic + bld_services;
-                            supply_role_civic = supply_role_civic + bld_services;
-                        }
-                        elseif (role_code ? 2)
-                        {
-                            supply_permit = supply_permit + bld_services;
-                            supply_role_permit = supply_role_permit + bld_services;
-                        }
+                        supply_permit = supply_permit + bld_services;
+                        supply_regular_police = supply_regular_police + bld_services;
                     }
                 }
             }
@@ -586,47 +641,56 @@ defineFunction(CalculateSupplies, void)
 
         if (building.bConstructionActive ? 1)
         {
-            permit_active_demand = permit_active_demand + (building.nWorkersNeeded * PERMIT_DEMAND_ACTIVE_MULT); 
+            permit_active_demand = permit_active_demand + (building.nWorkersNeeded * PERMIT_DEMAND_ACTIVE_MULT);
             count_active_sites = count_active_sites + 1;
         }
     }
 
-    admin_pool = supply_flex + supply_civic + supply_permit;
+    // Airplane towers are the only default multi-category building. Fill
+    // Vehicle Operators first, then Building Staff, and split extra output
+    // 50/50. This keeps the higher-priority category covered.
+    supply_airplane_tower = supply_airplane_raw;
+    if (supply_airplane_raw > 0.0)
+    {
+        airplane_to_operators = 0.0;
+        airplane_to_staff = 0.0;
+
+        if (demand_operators > supply_operators)
+        {
+            airplane_to_operators = demand_operators - supply_operators;
+            if (supply_airplane_raw < airplane_to_operators) { airplane_to_operators = supply_airplane_raw; }
+        }
+        supply_airplane_raw = supply_airplane_raw - airplane_to_operators;
+        supply_operators = supply_operators + airplane_to_operators;
+
+        if (demand_staff > supply_staff)
+        {
+            airplane_to_staff = demand_staff - supply_staff;
+            if (supply_airplane_raw < airplane_to_staff) { airplane_to_staff = supply_airplane_raw; }
+        }
+        supply_airplane_raw = supply_airplane_raw - airplane_to_staff;
+        supply_staff = supply_staff + airplane_to_staff;
+
+        supply_operators = supply_operators + supply_airplane_raw * 0.5;
+        supply_staff = supply_staff + supply_airplane_raw * 0.5;
+    }
+
+    admin_pool = supply_reserve + supply_civic + supply_permit + supply_staff + supply_operators;
     permit_total_demand = permit_passive_demand + permit_active_demand;
+    demand_total = demand_civic + demand_operators + demand_staff + permit_total_demand;
 
-    display_flex_demand = 0.0;
-    flex_to_civic = 0.0;
-    flex_to_permit = 0.0;
-    flex_surplus = supply_flex;
-    
-    if (demand_total > supply_civic) 
-    {
-        flex_to_civic = demand_total - supply_civic;
-        display_flex_demand = display_flex_demand + flex_to_civic;
-        if (flex_surplus > flex_to_civic) 
-        {
-            flex_surplus = flex_surplus - flex_to_civic;
-        } 
-        else() 
-        {
-            flex_surplus = 0.0;
-        }
-    }
-    
-    if (permit_total_demand > supply_permit) 
-    {
-        flex_to_permit = permit_total_demand - supply_permit;
-        display_flex_demand = display_flex_demand + flex_to_permit;
-        if (flex_surplus > flex_to_permit) 
-        {
-            flex_surplus = flex_surplus - flex_to_permit;
-        } 
-        else() 
-        {
-            flex_surplus = 0.0;
-        }
-    }
+    returnVoid();
+}
 
+defineFunction(RefreshDemands, void)
+{
+    Building_GetNumberOfBuildings(n);
+    demand_civic = CalculateCivicDemand();
+    demand_operators = CalculateOperatorDemand() * VEHICLE_DIFFICULTY;
+
+    // Legacy (non-bureaucracy) mode only has civic and vehicle demand.
+    // CalculateSupplies() expands this total when bureaucracy is enabled.
+    demand_total = demand_civic + demand_operators;
     returnVoid();
 }
 
@@ -728,7 +792,7 @@ defineFunction(MakePeopleAngry, void, float:unpaid_services)
             if(building.fPercFinished > 0.9999)
             {
                 Building_StartFire(random_building_id);
-                Notification_CreateNewStringPic("Civic Unrest", "Lack of civic services led to rioting. A building is on fire.", "services_icon.png", vector);
+                Notification_CreateNewStringPic("Service Shortage", "Lack of services led to rioting. A building is on fire.", "services_icon.png", vector);
             }
         }
     }
@@ -797,59 +861,169 @@ defineFunction(ProcessAdminWaterfall, void)
     {
         CalculateSupplies();
 
+        tick_supply_operators = supply_operators * time_factor;
+        tick_supply_staff = supply_staff * time_factor;
         tick_supply_civic = supply_civic * time_factor;
         tick_supply_permit = supply_permit * time_factor;
-        tick_supply_flex = supply_flex * time_factor;
+        tick_supply_reserve = supply_reserve * time_factor;
 
-        if (tick_supply_civic > tick_civic_demand) 
-        {
-            leftover_civic = tick_supply_civic - tick_civic_demand;
-            civic_deficit = 0.0;
-        } 
-        else() 
-        {
-            leftover_civic = 0.0;
-            civic_deficit = tick_civic_demand - tick_supply_civic;
-            if (tick_supply_flex > civic_deficit) 
-            {
-                tick_supply_flex = tick_supply_flex - civic_deficit;
-                civic_deficit = 0.0;
-            } 
-            else() 
-            {
-                civic_deficit = civic_deficit - tick_supply_flex;
-                tick_supply_flex = 0.0;
-            }
-        }
-
+        tick_demand_operators = demand_operators * time_factor;
+        tick_demand_staff = demand_staff * time_factor;
+        tick_demand_civic = demand_civic * time_factor;
         tick_permit_passive = permit_passive_demand * time_factor;
         tick_permit_active = permit_active_demand * time_factor;
         tick_permit_demand = tick_permit_passive + tick_permit_active;
         daily_permit_demand = daily_permit_demand + tick_permit_demand;
 
-        if (tick_supply_permit > tick_permit_demand) 
+        // Dedicated supply is applied to its own category first.
+        if (tick_supply_operators > tick_demand_operators)
+        {
+            leftover_operators = tick_supply_operators - tick_demand_operators;
+            operators_deficit = 0.0;
+        }
+        else()
+        {
+            leftover_operators = 0.0;
+            operators_deficit = tick_demand_operators - tick_supply_operators;
+        }
+
+        if (tick_supply_staff > tick_demand_staff)
+        {
+            leftover_staff = tick_supply_staff - tick_demand_staff;
+            staff_deficit = 0.0;
+        }
+        else()
+        {
+            leftover_staff = 0.0;
+            staff_deficit = tick_demand_staff - tick_supply_staff;
+        }
+
+        if (tick_supply_civic > tick_demand_civic)
+        {
+            leftover_civic = tick_supply_civic - tick_demand_civic;
+            civic_deficit = 0.0;
+        }
+        else()
+        {
+            leftover_civic = 0.0;
+            civic_deficit = tick_demand_civic - tick_supply_civic;
+        }
+
+        if (tick_supply_permit > tick_permit_demand)
         {
             leftover_permit = tick_supply_permit - tick_permit_demand;
             permit_deficit = 0.0;
-        } 
-        else() 
+        }
+        else()
         {
             leftover_permit = 0.0;
             permit_deficit = tick_permit_demand - tick_supply_permit;
-            if (tick_supply_flex > permit_deficit) 
+        }
+
+        // Reserve waterfall: Operators > Staff > Civic > Permits.
+        reserve_to_operators = 0.0;
+        reserve_to_staff = 0.0;
+        reserve_to_civic = 0.0;
+        reserve_to_permit = 0.0;
+
+        if (operators_deficit > 0.0)
+        {
+            if (tick_supply_reserve > operators_deficit)
             {
-                tick_supply_flex = tick_supply_flex - permit_deficit;
-                permit_deficit = 0.0;
-            } 
-            else() 
+                reserve_to_operators = operators_deficit;
+                tick_supply_reserve = tick_supply_reserve - operators_deficit;
+                operators_deficit = 0.0;
+            }
+            else()
             {
-                permit_deficit = permit_deficit - tick_supply_flex;
-                tick_supply_flex = 0.0;
+                reserve_to_operators = tick_supply_reserve;
+                operators_deficit = operators_deficit - tick_supply_reserve;
+                tick_supply_reserve = 0.0;
             }
         }
 
-        civic_cache_capacity = demand_total * SUPPLY_CACHE_DAYS;
+        if (staff_deficit > 0.0)
+        {
+            if (tick_supply_reserve > staff_deficit)
+            {
+                reserve_to_staff = staff_deficit;
+                tick_supply_reserve = tick_supply_reserve - staff_deficit;
+                staff_deficit = 0.0;
+            }
+            else()
+            {
+                reserve_to_staff = tick_supply_reserve;
+                staff_deficit = staff_deficit - tick_supply_reserve;
+                tick_supply_reserve = 0.0;
+            }
+        }
+
+        if (civic_deficit > 0.0)
+        {
+            if (tick_supply_reserve > civic_deficit)
+            {
+                reserve_to_civic = civic_deficit;
+                tick_supply_reserve = tick_supply_reserve - civic_deficit;
+                civic_deficit = 0.0;
+            }
+            else()
+            {
+                reserve_to_civic = tick_supply_reserve;
+                civic_deficit = civic_deficit - tick_supply_reserve;
+                tick_supply_reserve = 0.0;
+            }
+        }
+
+        if (permit_deficit > 0.0)
+        {
+            if (tick_supply_reserve > permit_deficit)
+            {
+                reserve_to_permit = permit_deficit;
+                tick_supply_reserve = tick_supply_reserve - permit_deficit;
+                permit_deficit = 0.0;
+            }
+            else()
+            {
+                reserve_to_permit = tick_supply_reserve;
+                permit_deficit = permit_deficit - tick_supply_reserve;
+                tick_supply_reserve = 0.0;
+            }
+        }
+
+        display_reserve_demand = reserve_to_operators + reserve_to_staff + reserve_to_civic + reserve_to_permit;
+
+        operators_cache_capacity = demand_operators * SUPPLY_CACHE_DAYS;
+        staff_cache_capacity = demand_staff * SUPPLY_CACHE_DAYS;
+        civic_cache_capacity = demand_civic * SUPPLY_CACHE_DAYS;
         permit_cache_capacity = permit_total_demand * PERMIT_CACHE_DAYS;
+
+        // Unmet demand drains the matching cache before it becomes a
+        // market-importing shortfall.
+        if (operators_deficit > 0.0)
+        {
+            operators_cache = operators_cache - operators_deficit;
+            if (operators_cache < 0.0)
+            {
+                unmitigated_operators = 0.0 - operators_cache;
+                operators_cache = 0.0;
+                daily_unmitigated_operators_deficit = daily_unmitigated_operators_deficit + unmitigated_operators;
+            }
+            else() { unmitigated_operators = 0.0; }
+        }
+        else() { unmitigated_operators = 0.0; }
+
+        if (staff_deficit > 0.0)
+        {
+            staff_cache = staff_cache - staff_deficit;
+            if (staff_cache < 0.0)
+            {
+                unmitigated_staff = 0.0 - staff_cache;
+                staff_cache = 0.0;
+                daily_unmitigated_staff_deficit = daily_unmitigated_staff_deficit + unmitigated_staff;
+            }
+            else() { unmitigated_staff = 0.0; }
+        }
+        else() { unmitigated_staff = 0.0; }
 
         if (civic_deficit > 0.0)
         {
@@ -877,7 +1051,26 @@ defineFunction(ProcessAdminWaterfall, void)
         }
         else() { unmitigated_permit = 0.0; }
 
+        // Surplus dedicated supply fills its own cache, then exports.
         export_surplus = 0.0;
+        if (leftover_operators > 0.0)
+        {
+            operators_cache = operators_cache + leftover_operators;
+            if (operators_cache > operators_cache_capacity)
+            {
+                export_surplus = export_surplus + (operators_cache - operators_cache_capacity);
+                operators_cache = operators_cache_capacity;
+            }
+        }
+        if (leftover_staff > 0.0)
+        {
+            staff_cache = staff_cache + leftover_staff;
+            if (staff_cache > staff_cache_capacity)
+            {
+                export_surplus = export_surplus + (staff_cache - staff_cache_capacity);
+                staff_cache = staff_cache_capacity;
+            }
+        }
         if (leftover_civic > 0.0)
         {
             civic_cache = civic_cache + leftover_civic;
@@ -896,24 +1089,58 @@ defineFunction(ProcessAdminWaterfall, void)
                 permit_cache = permit_cache_capacity;
             }
         }
-        if (tick_supply_flex > 0.0)
+
+        // Unused Reserve buffers categories in the same priority order, then
+        // exports whatever remains.
+        if (tick_supply_reserve > 0.0)
         {
-            civic_cache = civic_cache + tick_supply_flex;
-            if (civic_cache > civic_cache_capacity)
+            operators_cache = operators_cache + tick_supply_reserve;
+            if (operators_cache > operators_cache_capacity)
             {
-                tick_supply_flex = civic_cache - civic_cache_capacity;
-                civic_cache = civic_cache_capacity;
-                
-                permit_cache = permit_cache + tick_supply_flex;
+                tick_supply_reserve = operators_cache - operators_cache_capacity;
+                operators_cache = operators_cache_capacity;
+            }
+            else() { tick_supply_reserve = 0.0; }
+
+            if (tick_supply_reserve > 0.0)
+            {
+                staff_cache = staff_cache + tick_supply_reserve;
+                if (staff_cache > staff_cache_capacity)
+                {
+                    tick_supply_reserve = staff_cache - staff_cache_capacity;
+                    staff_cache = staff_cache_capacity;
+                }
+                else() { tick_supply_reserve = 0.0; }
+            }
+
+            if (tick_supply_reserve > 0.0)
+            {
+                civic_cache = civic_cache + tick_supply_reserve;
+                if (civic_cache > civic_cache_capacity)
+                {
+                    tick_supply_reserve = civic_cache - civic_cache_capacity;
+                    civic_cache = civic_cache_capacity;
+                }
+                else() { tick_supply_reserve = 0.0; }
+            }
+
+            if (tick_supply_reserve > 0.0)
+            {
+                permit_cache = permit_cache + tick_supply_reserve;
                 if (permit_cache > permit_cache_capacity)
                 {
-                    export_surplus = export_surplus + (permit_cache - permit_cache_capacity);
+                    tick_supply_reserve = permit_cache - permit_cache_capacity;
                     permit_cache = permit_cache_capacity;
                 }
+                else() { tick_supply_reserve = 0.0; }
             }
         }
+        // Anything the Reserve could not store is exported like any other
+        // surplus.
+        reserve_surplus = tick_supply_reserve;
+        export_surplus = export_surplus + reserve_surplus;
 
-        market_trade = export_surplus - unmitigated_civic;
+        market_trade = export_surplus - (unmitigated_operators + unmitigated_staff + unmitigated_civic + unmitigated_permit);
 
         strcpy(tag_buf, market_trade); atoi(tag_buf, temp_trade_int); strcpy(tag_buf, temp_trade_int); atof(tag_buf, temp_trade_float);
         fraction_cache = fraction_cache + (market_trade - temp_trade_float);
@@ -962,19 +1189,23 @@ defineFunction(UpdateInformationDisplay, void)
             // x/x text and no division.
             if (BUREAUCRACY_ENABLED > 0)
             {
-                Objectives_CreateNewString("services", "Civic | Permits | Flex (Avail/Need)");
-                
-                // 1. Dedicated Civic vs Demand (Uncapped to show surplus)
-                Objective_AddRequirement("services", MaxFloat(demand_total, 0.001) * 1.0, "services_icon.png");
-                Objective_UpdateRequirement("services", 0, supply_civic * 1.0);
+                Objectives_CreateNewString("services", "Operators | Staff | Civic | Permits | Reserve (Avail/Need)");
 
-                // 2. Dedicated Permits vs Demand (Uncapped to show surplus)
+                // Displayed in waterfall priority order.
+                Objective_AddRequirement("services", MaxFloat(demand_operators, 0.001) * 1.0, "services_icon.png");
+                Objective_UpdateRequirement("services", 0, supply_operators * 1.0);
+
+                Objective_AddRequirement("services", MaxFloat(demand_staff, 0.001) * 1.0, "");
+                Objective_UpdateRequirement("services", 1, supply_staff * 1.0);
+
+                Objective_AddRequirement("services", MaxFloat(demand_civic, 0.001) * 1.0, "");
+                Objective_UpdateRequirement("services", 2, supply_civic * 1.0);
+
                 Objective_AddRequirement("services", MaxFloat(permit_total_demand, 0.001) * 1.0, "");
-                Objective_UpdateRequirement("services", 1, supply_permit * 1.0);
-                
-                // 3. Flex Admin Buffer vs Flex Demand
-                Objective_AddRequirement("services", MaxFloat(display_flex_demand, 0.001) * 1.0, "");
-                Objective_UpdateRequirement("services", 2, supply_flex * 1.0);
+                Objective_UpdateRequirement("services", 3, supply_permit * 1.0);
+
+                Objective_AddRequirement("services", MaxFloat(display_reserve_demand, 0.001) * 1.0, "");
+                Objective_UpdateRequirement("services", 4, supply_reserve * 1.0);
             }
             else()
             {
@@ -1030,39 +1261,61 @@ defineFunction(HandleStatisticsWindow,void)
                             Building_GetCharTag(clicked_object_id, tag_buf);
                             role_code = RoleCodeOfTag();
                             if (role_code ? 1) { strcat(text, "Civic Office"); }
-                            elseif (role_code ? 2) { strcat(text, "Maintenance (Permit) Office"); }
-                            else() { strcat(text, "None (Flex default)"); }
+                            elseif (role_code ? 2) { strcat(text, "Permits Office"); }
+                            elseif (role_code ? 3) { strcat(text, "Building Staff Office"); }
+                            elseif (role_code ? 4) { strcat(text, "Vehicle Operators Office"); }
+                            else() { strcat(text, "Default routing"); }
                             strcat(text, NEWLINE);
+                            strcat(text, "Dedicated Operator Supply: "); strcat(text, supply_operators); strcat(text, NEWLINE);
+                            strcat(text, "  - Airplane Towers: "); strcat(text, supply_airplane_tower); strcat(text, " | Marked: "); strcat(text, supply_role_operators); strcat(text, NEWLINE);
+                            strcat(text, "Dedicated Staff Supply: "); strcat(text, supply_staff); strcat(text, NEWLINE);
+                            strcat(text, "  - Marked: "); strcat(text, supply_role_staff); strcat(text, NEWLINE);
                             strcat(text, "Dedicated Civic Supply: "); strcat(text, supply_civic); strcat(text, NEWLINE);
                             strcat(text, "  - HQ: "); strcat(text, supply_party_hq); strcat(text, " | KGB: "); strcat(text, supply_secret_police); strcat(text, " | Marked: "); strcat(text, supply_role_civic); strcat(text, NEWLINE);
                             strcat(text, "Dedicated Permit Supply: "); strcat(text, supply_permit); strcat(text, NEWLINE);
                             strcat(text, "  - Tech Uni: "); strcat(text, supply_tech_uni); strcat(text, " | Police: "); strcat(text, supply_regular_police); strcat(text, " | Marked: "); strcat(text, supply_role_permit); strcat(text, NEWLINE);
-                            strcat(text, "Flex Supply (City Halls): "); strcat(text, supply_flex); strcat(text, NEWLINE);
+                            strcat(text, "Reserve Supply (City Halls): "); strcat(text, supply_reserve); strcat(text, NEWLINE);
 
                             strcat(text, NEWLINE);
-                            strcat(text, "Priority 1: Civic Needs"); strcat(text, NEWLINE);
-                            strcat(text, "  - Demand: "); strcat(text, demand_total); strcat(text, NEWLINE);
-                            if (flex_to_civic > 0.0) { strcat(text, "  -> Flex Supplement: "); strcat(text, flex_to_civic); strcat(text, NEWLINE); }
+                            strcat(text, "Priority 1: Vehicle Operators"); strcat(text, NEWLINE);
+                            strcat(text, "  - Demand: "); strcat(text, demand_operators); strcat(text, NEWLINE);
+                            if (reserve_to_operators > 0.0) { strcat(text, "  -> Reserve Supplement: "); strcat(text, reserve_to_operators); strcat(text, NEWLINE); }
+                            strcat(text, "  -> Operators Cache: "); strcat(text, operators_cache); strcat(text, " / "); strcat(text, operators_cache_capacity); strcat(text, NEWLINE);
+                            if (unmitigated_operators > 0.0) { strcat(text, "  -> SHORTFALL (Importing): "); strcat(text, unmitigated_operators); strcat(text, NEWLINE); }
+                            else() { strcat(text, "  -> Needs Met."); strcat(text, NEWLINE); }
+
+                            strcat(text, NEWLINE);
+                            strcat(text, "Priority 2: Building Staff"); strcat(text, NEWLINE);
+                            strcat(text, "  - Demand: "); strcat(text, demand_staff); strcat(text, NEWLINE);
+                            if (reserve_to_staff > 0.0) { strcat(text, "  -> Reserve Supplement: "); strcat(text, reserve_to_staff); strcat(text, NEWLINE); }
+                            strcat(text, "  -> Staff Cache: "); strcat(text, staff_cache); strcat(text, " / "); strcat(text, staff_cache_capacity); strcat(text, NEWLINE);
+                            if (unmitigated_staff > 0.0) { strcat(text, "  -> SHORTFALL (Importing): "); strcat(text, unmitigated_staff); strcat(text, NEWLINE); }
+                            else() { strcat(text, "  -> Needs Met."); strcat(text, NEWLINE); }
+
+                            strcat(text, NEWLINE);
+                            strcat(text, "Priority 3: Civic Needs"); strcat(text, NEWLINE);
+                            strcat(text, "  - Demand: "); strcat(text, demand_civic); strcat(text, NEWLINE);
+                            if (reserve_to_civic > 0.0) { strcat(text, "  -> Reserve Supplement: "); strcat(text, reserve_to_civic); strcat(text, NEWLINE); }
                             strcat(text, "  -> Civic Cache: "); strcat(text, civic_cache); strcat(text, " / "); strcat(text, civic_cache_capacity); strcat(text, NEWLINE);
                             if (unmitigated_civic > 0.0) { strcat(text, "  -> SHORTFALL (Importing): "); strcat(text, unmitigated_civic); strcat(text, NEWLINE); }
                             else() { strcat(text, "  -> Needs Met."); strcat(text, NEWLINE); }
 
                             strcat(text, NEWLINE);
-                            strcat(text, "Priority 2: Const. Permits"); strcat(text, NEWLINE);
+                            strcat(text, "Priority 4: Const. Permits"); strcat(text, NEWLINE);
                             strcat(text, "  - Demand: "); strcat(text, permit_total_demand); strcat(text, NEWLINE);
-                            if (flex_to_permit > 0.0) { strcat(text, "  -> Flex Supplement: "); strcat(text, flex_to_permit); strcat(text, NEWLINE); }
+                            if (reserve_to_permit > 0.0) { strcat(text, "  -> Reserve Supplement: "); strcat(text, reserve_to_permit); strcat(text, NEWLINE); }
                             strcat(text, "  -> Permit Cache: "); strcat(text, permit_cache); strcat(text, " / "); strcat(text, permit_cache_capacity); strcat(text, NEWLINE);
-                            
+
                             if (daily_unmitigated_permit_deficit > 0.0) { strcat(text, "  -> SYSTEM FAILURE: Cache Empty!"); strcat(text, NEWLINE); }
-                            elseif (unmitigated_civic > 0.0) { strcat(text, "  -> Civic Critical, Permits Halted."); strcat(text, NEWLINE); }
+                            elseif (unmitigated_permit > 0.0) { strcat(text, "  -> SHORTFALL (Importing): "); strcat(text, unmitigated_permit); strcat(text, NEWLINE); }
                             else() { strcat(text, "  -> Permitting Funded."); strcat(text, NEWLINE); }
 
                             strcat(text, NEWLINE);
-                            strcat(text, "Priority 3: Market Export"); strcat(text, NEWLINE);
-                            strcat(text, "  - Unused Flex: "); strcat(text, flex_surplus); strcat(text, NEWLINE);
+                            strcat(text, "Priority 5: Market Export"); strcat(text, NEWLINE);
+                            strcat(text, "  - Unused Reserve: "); strcat(text, reserve_surplus); strcat(text, NEWLINE);
                             strcat(text, "  - Admin Market Trade: ");
-                            if (market_trade < 0.0) { temp_trade = 0.0 - market_trade; strcat(text, "Importing "); strcat(text, temp_trade); } 
-                            elseif (market_trade > 0.0) { strcat(text, "Exporting "); strcat(text, market_trade); } 
+                            if (market_trade < 0.0) { temp_trade = 0.0 - market_trade; strcat(text, "Importing "); strcat(text, temp_trade); }
+                            elseif (market_trade > 0.0) { strcat(text, "Exporting "); strcat(text, market_trade); }
                             else() { strcat(text, "None."); }
                             strcat(text, NEWLINE);
                         }
@@ -1082,8 +1335,8 @@ defineFunction(HandleStatisticsWindow,void)
                             strcat(text, "Services produced: "); strcat(text, supply); strcat(text, NEWLINE);
                             strcat(text, NEWLINE); strcat(text, "=== Service Consumption ==="); strcat(text, NEWLINE);
                             strcat(text, "Total Services needed: "); strcat(text, demand_total); strcat(text, NEWLINE);
-                            strcat(text, "Civic Services needed: "); strcat(text, demand_total_civics); strcat(text, NEWLINE);
-                            strcat(text, "Vehicle Services needed: "); strcat(text, demand_total_vehicles); strcat(text, NEWLINE);
+                            strcat(text, "Civic Services needed: "); strcat(text, demand_civic); strcat(text, NEWLINE);
+                            strcat(text, "Vehicle Operator Services needed: "); strcat(text, demand_operators); strcat(text, NEWLINE);
                         }
 
                         strcat(text, NEWLINE);
@@ -1154,13 +1407,8 @@ defineFunction(CorrectForTimeDilation, void)
         // = 1.0). ProcessAdminWaterfall() -> SendToMarket() -> BillAccounts()
         // already bills the entire day's trade, so no true-up is needed.
         time_factor = 1.0;
-        
-        demand_total_vehicles = CalculateVehicleDemand();
-        demand_total_vehicles = demand_total_vehicles * VEHICLE_DIFFICULTY; 
-        demand_total_civics = CalculateCivicDemand();
-        demand_total = demand_total_civics + demand_total_vehicles;
-        tick_civic_demand = demand_total * time_factor;
 
+        RefreshDemands();
         ProcessAdminWaterfall();
     }
     elseif (time_factor > 0.0)
@@ -1193,7 +1441,12 @@ defineFunction(Money, void, float:rub, float:usd)
     FOREIGN_SUPPLY_DEMAND_FACTOR = MaxFloat(FOREIGN_SUPPLY_DEMAND_FACTOR, 0.0);
     CIVIC_SUPPLY_BASE_WORKER = MaxFloat(CIVIC_SUPPLY_BASE_WORKER, 0.0);
     CIVIC_SUPPLY_BASE_UNIVERSITY = MaxFloat(CIVIC_SUPPLY_BASE_UNIVERSITY, 0.0);
-    
+    RESERVE_SUPPLY_CITYHALL = MaxFloat(RESERVE_SUPPLY_CITYHALL, 0.0);
+    STAFF_ATTENDANT_THRESHOLD = MaxFloat(STAFF_ATTENDANT_THRESHOLD, 0.0);
+    STAFF_PASSENGERS_PER_ATTENDANT = MaxFloat(STAFF_PASSENGERS_PER_ATTENDANT, 1.0);
+    STAFF_DEMAND_PER_ATTENDANT = MaxFloat(STAFF_DEMAND_PER_ATTENDANT, 0.0);
+    VEHICLE_DIFFICULTY = MaxFloat(VEHICLE_DIFFICULTY, 0.0);
+
     year = START_YEAR;
     rub_sum = 0.0;
     usd_sum = 0.0;
@@ -1202,6 +1455,8 @@ defineFunction(Money, void, float:rub, float:usd)
     
     civic_cache = 0.0;
     permit_cache = 0.0;
+    staff_cache = 0.0;
+    operators_cache = 0.0;
     fraction_cache = 0.0;
     
     Script_GetGameTime(game_time);
@@ -1231,6 +1486,8 @@ defineFunction(Money, void, float:rub, float:usd)
         
         daily_unmitigated_civic_deficit = 0.0;
         daily_unmitigated_permit_deficit = 0.0;
+        daily_unmitigated_staff_deficit = 0.0;
+        daily_unmitigated_operators_deficit = 0.0;
         daily_permit_demand = 0.0;
         
         clicked_object_id = -1;
@@ -1260,13 +1517,7 @@ defineFunction(Money, void, float:rub, float:usd)
 
                 if (game_speed ? 1 | game_speed ? 2)
                 {
-                    demand_total_vehicles = CalculateVehicleDemand();
-                    demand_total_vehicles = demand_total_vehicles * VEHICLE_DIFFICULTY; 
-                    
-                    demand_total_civics = CalculateCivicDemand();
-                    demand_total = demand_total_civics + demand_total_vehicles;
-                    tick_civic_demand = demand_total * time_factor;
-
+                    RefreshDemands();
                     ProcessAdminWaterfall();
                 }
 

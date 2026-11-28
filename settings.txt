@@ -42,11 +42,14 @@ defineVariable(int, CAN_IMPORT_SERVICES);
 defineVariable(int, DEBUG_MODE_ENABLED);
 
 // =========================================================================
-// BUREAUCRACY & PERMITS: VARIABLE DECLARATIONS
+// BUREAUCRACY & SERVICE CATEGORIES: VARIABLE DECLARATIONS
 // =========================================================================
 defineVariable(int, BUREAUCRACY_ENABLED);
 defineVariable(int, ROLE_KEYBIND_ENABLED);
-defineVariable(float, FLEX_SUPPLY_CITYHALL);
+defineVariable(float, RESERVE_SUPPLY_CITYHALL);
+defineVariable(float, STAFF_ATTENDANT_THRESHOLD);
+defineVariable(float, STAFF_PASSENGERS_PER_ATTENDANT);
+defineVariable(float, STAFF_DEMAND_PER_ATTENDANT);
 defineVariable(float, PERMIT_SUPPLY_TECH_STAFF);
 defineVariable(float, PERMIT_SUPPLY_TECH_PROF);
 defineVariable(float, CIVIC_SUPPLY_SECRET_POLICE);
@@ -107,9 +110,9 @@ defineFunction(InitSettings, void)
     NO_WATER_FACTOR = 0.5; // Generation scaled when office lacks water 
 
     // =========================================================================
-    // VEHICLE ADMINISTRATIVE OVERHEAD
+    // VEHICLE OPERATORS (VEHICLE ADMINISTRATIVE OVERHEAD)
     // =========================================================================
-    VEHICLE_DIFFICULTY = 1.0; // Scale factor for vehicle costs. 0.0 disables. 0.5 halves supply use.
+    VEHICLE_DIFFICULTY = 1.0; // Scale factor for Vehicle Operators demand. 0.0 disables. 0.5 halves it.
     VEHICLE_IDLE_COST = 0.01; // Multiplier for vehicles idle in a depot
 
     BASE_COST_ROAD = 1.0;
@@ -130,23 +133,29 @@ defineFunction(InitSettings, void)
     COST_AIR_FACTOR = 0.005;
 
     // =========================================================================
-    // BUREAUCRACY & CONSTRUCTION PERMITS MOD
+    // BUREAUCRACY & SERVICE CATEGORIES MOD
     // =========================================================================
     
     // Master Toggle: 1 to enable the Bureaucracy mod, 0 to completely disable it.
     BUREAUCRACY_ENABLED = 1; 
 
-    // Prototype keybind: 1 lets you press the BUILDING_MIRROR key (T by
-    // default) while an office building window is open to cycle its role:
-    // default -> civic -> permit -> default. The script-menu marker buttons
-    // are the primary way to set roles; leave this off if T conflicts with
-    // another mod.
-    ROLE_KEYBIND_ENABLED = 0;
+    // Keybind: 1 lets you press the BUILDING_MIRROR key (T by default) while
+    // an office building window is open to cycle its role:
+    // default -> Civic -> Permits -> Building Staff -> Vehicle Operators -> default.
+    // The script-menu marker buttons are the primary way to set roles; set
+    // this to 0 if T conflicts with another mod.
+    ROLE_KEYBIND_ENABLED = 1;
 
     // --- Supply Generation (Admin Pool) ---
-    // Supply flex block generated per generic worker in a City Hall
-    FLEX_SUPPLY_CITYHALL = 1.0; 
-    
+    // Reserve supply generated per generic worker in a City Hall
+    RESERVE_SUPPLY_CITYHALL = 1.0;
+
+    // Passenger stations at or above this capacity need Building Staff.
+    // Demand is ceil(capacity / passengers-per-attendant), rounded up.
+    STAFF_ATTENDANT_THRESHOLD = 200.0;
+    STAFF_PASSENGERS_PER_ATTENDANT = 250.0;
+    STAFF_DEMAND_PER_ATTENDANT = 1.0;
+
     // Permits generated per staff member (non-professor) at a Technical University
     PERMIT_SUPPLY_TECH_STAFF = 1.5; 
     

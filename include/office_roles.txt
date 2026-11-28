@@ -7,7 +7,8 @@
 //
 // Tag format: <status>|<role>
 //   status: "uc", "rushed_build", "clean_build"
-//   role:   "|civic", "|permit"  (absent = default routing)
+//   role:   "|civic", "|permit", "|staff", "|operators"
+//           (absent = default routing)
 //
 // The status prefix is the mod's existing construction/rush marker, so a
 // role tag keeps the rushed-building penalties. Building tags are saved in
@@ -16,6 +17,8 @@
 
 defineArray(char[64], tag_role_civic);
 defineArray(char[64], tag_role_permit);
+defineArray(char[64], tag_role_staff);
+defineArray(char[64], tag_role_operators);
 defineArray(char[64], role_tag_buf);
 defineArray(char[512], role_msg_buf);
 
@@ -36,6 +39,8 @@ defineFunction(InitRoleTags, void)
 {
     strcpy(tag_role_civic, "|civic");
     strcpy(tag_role_permit, "|permit");
+    strcpy(tag_role_staff, "|staff");
+    strcpy(tag_role_operators, "|operators");
     role_key_state = 0;
     role_key_prev = 0;
     returnVoid();
@@ -81,7 +86,8 @@ defineFunction(ShowRoleWindow, void, int:kind, int:count)
     returnVoid();
 }
 
-// 0 = default, 1 = civic, 2 = permit. Reads tag_buf.
+// 0 = default, 1 = Civic, 2 = Permits, 3 = Building Staff,
+// 4 = Vehicle Operators. Reads tag_buf.
 defineFunction(RoleCodeOfTag, int)
 {
     strstr(tag_buf, tag_role_civic, role_idx);
@@ -89,6 +95,12 @@ defineFunction(RoleCodeOfTag, int)
 
     strstr(tag_buf, tag_role_permit, role_idx);
     if (role_idx > -1) { return(2); }
+
+    strstr(tag_buf, tag_role_staff, role_idx);
+    if (role_idx > -1) { return(3); }
+
+    strstr(tag_buf, tag_role_operators, role_idx);
+    if (role_idx > -1) { return(4); }
 
     return(0);
 }
@@ -118,6 +130,8 @@ defineFunction(BuildRoleTagText, void, int:status, int:role)
 
     if (role ? 1) { strcat(role_tag_buf, tag_role_civic); }
     elseif (role ? 2) { strcat(role_tag_buf, tag_role_permit); }
+    elseif (role ? 3) { strcat(role_tag_buf, tag_role_staff); }
+    elseif (role ? 4) { strcat(role_tag_buf, tag_role_operators); }
     returnVoid();
 }
 
@@ -208,7 +222,9 @@ defineFunction(ApplyRoleToSelectedBuilding, void, int:role)
     if (role_applied ? 1)
     {
         if (role ? 1) { Notification_CreateNewStringPic("Office Roles", "Marked as Civic Office.", "services_icon.png", role_vec); }
-        elseif (role ? 2) { Notification_CreateNewStringPic("Office Roles", "Marked as Maintenance (Permit) Office.", "services_icon.png", role_vec); }
+        elseif (role ? 2) { Notification_CreateNewStringPic("Office Roles", "Marked as Permits Office.", "services_icon.png", role_vec); }
+        elseif (role ? 3) { Notification_CreateNewStringPic("Office Roles", "Marked as Building Staff Office.", "services_icon.png", role_vec); }
+        elseif (role ? 4) { Notification_CreateNewStringPic("Office Roles", "Marked as Vehicle Operators Office.", "services_icon.png", role_vec); }
     }
     else()
     {
@@ -242,9 +258,10 @@ defineFunction(ClearAllRoleMarkers, void)
     returnVoid();
 }
 
-// Keybind prototype: default -> civic -> permit -> default on the building
-// whose window is topmost. Uses the BUILDING_MIRROR control (T by default),
-// which is harmless while a building window is open.
+// Keybind: default -> Civic -> Permits -> Building Staff -> Vehicle
+// Operators -> default on the building whose window is topmost. Uses the
+// BUILDING_MIRROR control (T by default), which is harmless while a
+// building window is open.
 defineFunction(CycleSelectedRole, void)
 {
     role_applied = 0;
@@ -263,7 +280,7 @@ defineFunction(CycleSelectedRole, void)
                 Building_GetCharTag(role_building_id, tag_buf);
                 role_code = RoleCodeOfTag();
                 role_code = role_code + 1;
-                if (role_code > 2) { role_code = 0; }
+                if (role_code > 4) { role_code = 0; }
 
                 role_status = StatusCodeOfTag();
                 if (role_status ? 0) { role_status = 3; }
@@ -282,7 +299,9 @@ defineFunction(CycleSelectedRole, void)
     if (role_applied ? 1)
     {
         if (role_code ? 1) { Notification_CreateNewStringPic("Office Roles", "Role: Civic Office.", "services_icon.png", role_vec); }
-        elseif (role_code ? 2) { Notification_CreateNewStringPic("Office Roles", "Role: Maintenance (Permit) Office.", "services_icon.png", role_vec); }
+        elseif (role_code ? 2) { Notification_CreateNewStringPic("Office Roles", "Role: Permits Office.", "services_icon.png", role_vec); }
+        elseif (role_code ? 3) { Notification_CreateNewStringPic("Office Roles", "Role: Building Staff Office.", "services_icon.png", role_vec); }
+        elseif (role_code ? 4) { Notification_CreateNewStringPic("Office Roles", "Role: Vehicle Operators Office.", "services_icon.png", role_vec); }
         else() { Notification_CreateNewStringPic("Office Roles", "Role: cleared (default routing).", "services_icon.png", role_vec); }
     }
     returnVoid();
