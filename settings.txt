@@ -45,6 +45,7 @@ defineVariable(int, DEBUG_MODE_ENABLED);
 // BUREAUCRACY & SERVICE CATEGORIES: VARIABLE DECLARATIONS
 // =========================================================================
 defineVariable(int, BUREAUCRACY_ENABLED);
+defineVariable(int, EXCLUDE_SPACE_FACILITIES);
 defineVariable(int, ROLE_KEYBIND_ENABLED);
 defineVariable(float, RESERVE_SUPPLY_CITYHALL);
 defineVariable(float, STAFF_ATTENDANT_THRESHOLD);
@@ -138,6 +139,13 @@ defineFunction(InitSettings, void)
     
     // Master Toggle: 1 to enable the Bureaucracy mod, 0 to completely disable it.
     BUREAUCRACY_ENABLED = 1; 
+
+    // DLC5 space-programme buildings (Mission Control and the Space
+    // University) reuse the Airplane Tower and University types. Set this to
+    // 1 to keep them out of the municipal bureaucracy system: they generate
+    // no admin supply and cannot be marked with an office role. Set it to 0
+    // if you want Mission Control to act as a normal Airplane Tower.
+    EXCLUDE_SPACE_FACILITIES = 1;
 
     // Keybind: 1 lets you press the BUILDING_MIRROR key (T by default) while
     // an office building window is open to cycle its role:

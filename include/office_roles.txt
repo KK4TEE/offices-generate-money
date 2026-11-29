@@ -21,10 +21,12 @@ defineArray(char[64], tag_role_staff);
 defineArray(char[64], tag_role_operators);
 defineArray(char[64], role_tag_buf);
 defineArray(char[512], role_msg_buf);
+defineArray(char[128], ident_buf);
 
 defineVariable(int, role_code);
 defineVariable(int, role_status);
 defineVariable(int, role_idx);
+defineVariable(int, ident_idx);
 defineVariable(int, role_len);
 defineVariable(int, role_building_id);
 defineVariable(int, role_window_id);
@@ -69,7 +71,7 @@ defineFunction(ShowRoleWindow, void, int:kind, int:count)
 {
     if (kind ? 1)
     {
-        Window_ShowText("Office Roles: No finished admin office selected. Select a City Hall, Party HQ, Technical University, Police Station, Secret Police or Airplane Tower, then launch the marker again.");
+        Window_ShowText("Office Roles: No finished admin office selected. Select a City Hall, Party HQ, Technical University, Police Station, Secret Police or Airport Control Tower, then launch the marker again.");
     }
     elseif (kind ? 2)
     {
@@ -144,9 +146,30 @@ defineFunction(SetStatusTagForBuilding, void, int:id, int:status)
     returnVoid();
 }
 
-// True when the currently loaded `building` generates admin supply.
-defineFunction(IsAdminOfficeType, int)
+// True when the building is a DLC5 space-programme facility. Mission Control
+// is typed as an Airplane Tower and the Space University as a University, so
+// without this check they would generate municipal admin supply and accept
+// role markers. The specific identifier is matched because the script API
+// exposes no ROCKET_ASSEMBLY subtype constant.
+defineFunction(IsSpaceProgramFacility, int, int:id)
 {
+    if (EXCLUDE_SPACE_FACILITIES <= 0) { return(0); }
+
+    Building_GetTypeIdent(id, ident_buf);
+
+    strstr(ident_buf, "mission_control", ident_idx);
+    if (ident_idx > -1) { return(1); }
+
+    strstr(ident_buf, "university_space", ident_idx);
+    if (ident_idx > -1) { return(1); }
+
+    return(0);
+}
+
+// True when the currently loaded `building` generates admin supply.
+defineFunction(IsAdminOfficeType, int, int:id)
+{
+    if (IsSpaceProgramFacility(id)) { return(0); }
     if (building.nType ? BUILDINGTYPE_CITYHALL) { return(1); }
     if (building.nType ? BUILDINGTYPE_SECRET_POLICE) { return(1); }
     if (building.nType ? BUILDINGTYPE_UNIVERSITY)
@@ -202,7 +225,7 @@ defineFunction(ApplyRoleToSelectedBuilding, void, int:role)
             {
                 role_building_id = window.nRefObjectIndex;
                 building.GetDataByIndex(role_building_id);
-                if (building.nValidRead & building.fPercFinished > 0.9999 & !(building.nSubType ? BUILDINGSUBTYPE_ROAD) & IsAdminOfficeType())
+                if (building.nValidRead & building.fPercFinished > 0.9999 & !(building.nSubType ? BUILDINGSUBTYPE_ROAD) & IsAdminOfficeType(role_building_id))
                 {
                     SetBuildingRole(role_building_id, role);
                     role_vec = building.vPosition;
@@ -275,7 +298,7 @@ defineFunction(CycleSelectedRole, void)
         {
             role_building_id = window.nRefObjectIndex;
             building.GetDataByIndex(role_building_id);
-            if (building.nValidRead & building.fPercFinished > 0.9999 & IsAdminOfficeType())
+            if (building.nValidRead & building.fPercFinished > 0.9999 & IsAdminOfficeType(role_building_id))
             {
                 Building_GetCharTag(role_building_id, tag_buf);
                 role_code = RoleCodeOfTag();
