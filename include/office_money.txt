@@ -254,7 +254,12 @@ defineFunction(CalculateOperatorDemand, float)
                 elseif(vehicle.nSkill[0] ? VEHICLESKILL_PERSONAL) { vehicle_cost = BASE_COST_PERSONAL; }
                 else() { vehicle_cost = BASE_COST_ROAD + vehicle_cost * COST_ROAD_FACTOR; }
             }
-            elseif(vehicle.nVehicleType < 6)
+            elseif(vehicle.nVehicleType ? VEHICLETYPE_NOTSPECIFIED)
+            {
+                // Unspecified/placeholder vehicles have no operating role.
+                vehicle_cost = 0.0;
+            }
+            elseif(vehicle.nVehicleType > 2 & vehicle.nVehicleType < 6)
             {
                 // Rail trains are billed once per train rather than once per
                 // coupled car. The head (locomotive / Track Builder engine) is
