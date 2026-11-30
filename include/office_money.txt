@@ -22,10 +22,8 @@ defineVariable(float, demand_vehicles);
 defineVariable(float, vehicle_cost);
 defineVariable(int, vehicles_in_depot);
 defineVariable(int, vehicles_num_trucks);
-defineVariable(int, vehicles_num_horses);
 defineVariable(int, vehicles_num_trains);
 defineVariable(int, vehicles_num_ships);
-defineVariable(int, vehicles_num_airplanes);
 defineVariable(float, market_multiplier_rub);
 defineVariable(float, market_multiplier_usd);
 defineVariable(int, money_rub);
@@ -82,11 +80,6 @@ defineVariable(GameSetting, game);
 // =========================================================================
 defineVariable(float, admin_pool);
 
-defineVariable(float, supply_city_hall);
-defineVariable(float, supply_party_hq);
-defineVariable(float, supply_tech_uni);
-defineVariable(float, supply_secret_police);
-defineVariable(float, supply_regular_police);
 defineVariable(float, supply_airplane_tower);
 defineVariable(float, supply_airplane_raw);
 
@@ -183,10 +176,10 @@ defineArray(char[64], tag_empty);
 include("include/office_roles.txt");
 
 
-defineFunction(CeilFloatToInt, int, float:x)
+defineFunction(CeilFloatToInt, int, float:ceil_input)
 {
-    if (x <= 0.0) { return(0); }
-    ceil_value_float = x;
+    if (ceil_input <= 0.0) { return(0); }
+    ceil_value_float = ceil_input;
     ceil_value_int = ModuleInt(ceil_value_float);
     if (ceil_value_float > ceil_value_int * 1.0) { ceil_value_int = ceil_value_int + 1; }
     return(ceil_value_int);
@@ -197,10 +190,8 @@ defineFunction(CalculateOperatorDemand, float)
     Vehicle_GetNumberOfVehicles(m);
     vehicles_in_depot = 0;
     vehicles_num_trucks = 0;
-    vehicles_num_horses = 0;
     vehicles_num_trains = 0;
     vehicles_num_ships = 0;
-    vehicles_num_airplanes = 0;
     demand_vehicles = 0.0;
 
     for (i=0, i<m, i=i+1)
@@ -217,7 +208,6 @@ defineFunction(CalculateOperatorDemand, float)
             // Horse drawn vehicles have a lower cost for gameplay reasons, even though it bends realism.
             if (vehicle.nVehicleType ? VEHICLETYPE_ROAD & vehicle.fType_EnginePower < 8.5)
             {
-                vehicles_num_horses = vehicles_num_horses + 1;
                 if (!(vehicle.bBrandNew ? 1))
                 {
                     vehicle_cost = BASE_COST_HORSE;
@@ -326,7 +316,6 @@ defineFunction(CalculateOperatorDemand, float)
             }
             elseif(vehicle.nVehicleType ? VEHICLETYPE_AIRPLANE | vehicle.nVehicleType ? VEHICLETYPE_HELICOPTER)
             {
-                vehicles_num_airplanes = vehicles_num_airplanes + 1; 
                 vehicle_cost = vehicle_cost + BASE_COST_AIR + COST_AIR_FACTOR * vehicle_cost;
             }
 
@@ -461,12 +450,6 @@ defineFunction(CalculateSupplies, void)
     supply_airplane_raw = 0.0;
     supply_airplane_tower = 0.0;
     admin_pool = 0.0;
-
-    supply_city_hall = 0.0;
-    supply_party_hq = 0.0;
-    supply_tech_uni = 0.0;
-    supply_secret_police = 0.0;
-    supply_regular_police = 0.0;
 
     demand_staff = 0.0;
     permit_passive_demand = 0.0;
@@ -616,17 +599,14 @@ defineFunction(CalculateSupplies, void)
                     if (building.nType ? BUILDINGTYPE_CITYHALL)
                     {
                         supply_reserve = supply_reserve + bld_services;
-                        supply_city_hall = supply_city_hall + bld_services;
                     }
                     elseif (building.nType ? BUILDINGTYPE_UNIVERSITY & building.nSubType ? BUILDINGSUBTYPE_SOVIET)
                     {
                         supply_civic = supply_civic + bld_services;
-                        supply_party_hq = supply_party_hq + bld_services;
                     }
                     elseif (building.nType ? BUILDINGTYPE_SECRET_POLICE & building.nVehiclesWorkingNum < 1)
                     {
                         supply_civic = supply_civic + bld_services;
-                        supply_secret_police = supply_secret_police + bld_services;
                     }
                     elseif (building.nType ? BUILDINGTYPE_AIRPLANE_TOWER)
                     {
@@ -635,12 +615,10 @@ defineFunction(CalculateSupplies, void)
                     elseif (building.nType ? BUILDINGTYPE_UNIVERSITY & building.nSubType ? BUILDINGSUBTYPE_TECHNICAL)
                     {
                         supply_permit = supply_permit + bld_services;
-                        supply_tech_uni = supply_tech_uni + bld_services;
                     }
                     elseif (building.nType ? BUILDINGTYPE_POLICE_STATION & building.nVehiclesWorkingNum < 1)
                     {
                         supply_permit = supply_permit + bld_services;
-                        supply_regular_police = supply_regular_police + bld_services;
                     }
                 }
             }
@@ -1284,9 +1262,9 @@ defineFunction(HandleStatisticsWindow,void)
                             strcat(text, "Dedicated Staff Supply: "); strcat(text, supply_staff); strcat(text, NEWLINE);
                             strcat(text, "  - Marked: "); strcat(text, supply_role_staff); strcat(text, NEWLINE);
                             strcat(text, "Dedicated Civic Supply: "); strcat(text, supply_civic); strcat(text, NEWLINE);
-                            strcat(text, "  - HQ: "); strcat(text, supply_party_hq); strcat(text, " | KGB: "); strcat(text, supply_secret_police); strcat(text, " | Marked: "); strcat(text, supply_role_civic); strcat(text, NEWLINE);
+                            strcat(text, "  - Marked: "); strcat(text, supply_role_civic); strcat(text, NEWLINE);
                             strcat(text, "Dedicated Permit Supply: "); strcat(text, supply_permit); strcat(text, NEWLINE);
-                            strcat(text, "  - Tech Uni: "); strcat(text, supply_tech_uni); strcat(text, " | Police: "); strcat(text, supply_regular_police); strcat(text, " | Marked: "); strcat(text, supply_role_permit); strcat(text, NEWLINE);
+                            strcat(text, "  - Marked: "); strcat(text, supply_role_permit); strcat(text, NEWLINE);
                             strcat(text, "Reserve Supply (City Halls): "); strcat(text, supply_reserve); strcat(text, NEWLINE);
 
                             strcat(text, NEWLINE);
@@ -1370,10 +1348,8 @@ defineFunction(HandleStatisticsWindow,void)
                             strcat(text, "Market Spend (Rub):"); strcat(text, money_rub_add); strcat(text, NEWLINE);
                             strcat(text, "Number of Vehicles:"); strcat(text, m); strcat(text, NEWLINE);
                             strcat(text, "Trucks:"); strcat(text, vehicles_num_trucks); strcat(text, NEWLINE);
-                            strcat(text, "Horses:"); strcat(text, vehicles_num_horses); strcat(text, NEWLINE);
                             strcat(text, "Trains:"); strcat(text, vehicles_num_trains); strcat(text, NEWLINE);
                             strcat(text, "Ships:"); strcat(text, vehicles_num_ships); strcat(text, NEWLINE);
-                            strcat(text, "Airplanes:"); strcat(text, vehicles_num_airplanes); strcat(text, NEWLINE);
                             strcat(text, "Vehicles in depot:"); strcat(text, vehicles_in_depot); strcat(text, NEWLINE);
                             if (m > 5)
                             {

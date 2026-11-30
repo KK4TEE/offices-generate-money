@@ -1,7 +1,9 @@
 // NOTE: All defineVariable/defineArray declarations share the script engine's
 // global variable table, which is close to its limit. Function parameter names
-// also live in that namespace. Avoid adding new globals unless you remove an
-// unused one; otherwise later variables may fail to resolve at load time.
+// also live in that namespace and must be unique across every function: a
+// duplicate parameter name is silently dropped, so the function is registered
+// with fewer parameters and calls fail with "invalid parameter count". Avoid
+// adding new globals unless you remove an unused one.
 defineVariable(int, START_YEAR);
 defineVariable(int, GRACE_CITIZENS);
 defineVariable(float, INFLATION_RUB);
