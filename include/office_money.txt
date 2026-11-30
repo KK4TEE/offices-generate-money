@@ -8,7 +8,6 @@ defineVariable(float, train_capacity);
 defineVariable(int, current_day);
 defineVariable(int, processing_day);
 defineVariable(Building, building);
-defineVariable(Building, building2);
 defineVariable(Vehicle, vehicle);
 defineVariable(float, value);
 defineVariable(float, price);
@@ -27,7 +26,6 @@ defineVariable(int, vehicles_num_horses);
 defineVariable(int, vehicles_num_trains);
 defineVariable(int, vehicles_num_ships);
 defineVariable(int, vehicles_num_airplanes);
-defineVariable(int, vehicles_num_containers);
 defineVariable(float, market_multiplier_rub);
 defineVariable(float, market_multiplier_usd);
 defineVariable(int, money_rub);
@@ -83,7 +81,6 @@ defineVariable(GameSetting, game);
 // WATERFALL & BUREAUCRACY VARIABLES
 // =========================================================================
 defineVariable(float, admin_pool);
-defineVariable(float, admin_pool_tick);
 
 defineVariable(float, supply_city_hall);
 defineVariable(float, supply_party_hq);
@@ -204,7 +201,6 @@ defineFunction(CalculateOperatorDemand, float)
     vehicles_num_trains = 0;
     vehicles_num_ships = 0;
     vehicles_num_airplanes = 0;
-    vehicles_num_containers = 0;
     demand_vehicles = 0.0;
 
     for (i=0, i<m, i=i+1)
@@ -321,7 +317,6 @@ defineFunction(CalculateOperatorDemand, float)
                 // massively overstate demand for idle base-game containers
                 // (e.g. 29.2 for a covered_40) and for DLC5 rocket parts, which
                 // are containers too. Skip them entirely.
-                vehicles_num_containers = vehicles_num_containers + 1;
                 vehicle_cost = 0.0;
             }
             elseif(vehicle.nVehicleType ? VEHICLETYPE_SHIP)
@@ -1379,7 +1374,6 @@ defineFunction(HandleStatisticsWindow,void)
                             strcat(text, "Trains:"); strcat(text, vehicles_num_trains); strcat(text, NEWLINE);
                             strcat(text, "Ships:"); strcat(text, vehicles_num_ships); strcat(text, NEWLINE);
                             strcat(text, "Airplanes:"); strcat(text, vehicles_num_airplanes); strcat(text, NEWLINE);
-                            strcat(text, "Containers:"); strcat(text, vehicles_num_containers); strcat(text, NEWLINE);
                             strcat(text, "Vehicles in depot:"); strcat(text, vehicles_in_depot); strcat(text, NEWLINE);
                             if (m > 5)
                             {

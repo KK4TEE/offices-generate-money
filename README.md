@@ -44,11 +44,11 @@ The keybind is enabled by default (`ROLE_KEYBIND_ENABLED = 1` in `settings.txt`)
 
 DLC5 reuses existing building and vehicle types, so a few cases need explicit handling:
 
-- **Mission Control** is typed as an Airplane Tower and the **Space University** as a University. With `EXCLUDE_SPACE_FACILITIES = 1` (default) they generate no admin supply and cannot be marked, because they are launch/production facilities rather than municipal offices. Set it to `0` to let Mission Control act as a normal Airport Control Tower.
+- **Mission Control** is typed as an Airplane Tower and the **Space University** as a University. They are always excluded from the bureaucracy system: they generate no admin supply and cannot be marked, because they are launch/production facilities rather than municipal offices. To include Mission Control as a normal Airport Control Tower, remove the `IsSpaceProgramFacility()` check in `include/office_roles.txt`.
 - **UFO bus station** (`DLC5_bus_station_ufo`) has a 5,000-passenger capacity, so it automatically requires `ceil(5000 / 250) = 20` Building Staff. No special case is needed.
 - **Rocket parts and spacecraft** are `VEHICLETYPE_CONTAINER` vehicles. They are cargo payloads, not self-propelled vehicles, so they are skipped by the operator-cost calculation; the truck/train/ship carrying them is billed instead. This avoids double-counting and the large overcharge that raw container capacity (or DLC5 rocket parts) would otherwise cause.
 
-The DLC5 checks use `Building_GetTypeIdent`, which is provided by the current game build. On an older build, set `EXCLUDE_SPACE_FACILITIES = 0` so the helper returns before calling that instruction.
+The DLC5 checks use `Building_GetTypeIdent`, which is provided by the current game build.
 
 This requires further testing and balancing. It seems to work, but I haven't tested it extensively :P Most importantly, inflation is properly taken into account only if you do not use any scripts, cheats or external tools to change the game date after you have enabled the script. In particular, you should set your starting year in the settings.txt file for correct inflation calculation and grace period. 
 

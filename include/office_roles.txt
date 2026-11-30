@@ -21,12 +21,10 @@ defineArray(char[64], tag_role_staff);
 defineArray(char[64], tag_role_operators);
 defineArray(char[64], role_tag_buf);
 defineArray(char[512], role_msg_buf);
-defineArray(char[128], ident_buf);
 
 defineVariable(int, role_code);
 defineVariable(int, role_status);
 defineVariable(int, role_idx);
-defineVariable(int, ident_idx);
 defineVariable(int, role_len);
 defineVariable(int, role_building_id);
 defineVariable(int, role_window_id);
@@ -151,17 +149,19 @@ defineFunction(SetStatusTagForBuilding, void, int:id, int:status)
 // without this check they would generate municipal admin supply and accept
 // role markers. The specific identifier is matched because the script API
 // exposes no ROCKET_ASSEMBLY subtype constant.
+//
+// This reuses temp_string_buf (declared in office_money.txt) and role_idx to
+// avoid adding more globals: the script engine's variable table is already
+// close to its limit.
 defineFunction(IsSpaceProgramFacility, int, int:id)
 {
-    if (EXCLUDE_SPACE_FACILITIES <= 0) { return(0); }
+    Building_GetTypeIdent(id, temp_string_buf);
 
-    Building_GetTypeIdent(id, ident_buf);
+    strstr(temp_string_buf, "mission_control", role_idx);
+    if (role_idx > -1) { return(1); }
 
-    strstr(ident_buf, "mission_control", ident_idx);
-    if (ident_idx > -1) { return(1); }
-
-    strstr(ident_buf, "university_space", ident_idx);
-    if (ident_idx > -1) { return(1); }
+    strstr(temp_string_buf, "university_space", role_idx);
+    if (role_idx > -1) { return(1); }
 
     return(0);
 }
