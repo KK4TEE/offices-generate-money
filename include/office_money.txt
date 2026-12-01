@@ -1183,19 +1183,19 @@ defineFunction(UpdateInformationDisplay, void)
                 Objectives_CreateNewString("services", "Operators | Staff | Civic | Permits | Reserve (Avail/Need)");
 
                 // Displayed in waterfall priority order.
-                Objective_AddRequirement("services", MaxFloat(demand_operators, 0.001) * 1.0, "services_icon.png");
+                Objective_AddRequirement("services", MaxFloat(demand_operators, 0.001) * 1.0, "editor/icon_vehicle.png");
                 Objective_UpdateRequirement("services", 0, supply_operators * 1.0);
 
-                Objective_AddRequirement("services", MaxFloat(demand_staff, 0.001) * 1.0, "");
+                Objective_AddRequirement("services", MaxFloat(demand_staff, 0.001) * 1.0, "editor/workers_workers.png");
                 Objective_UpdateRequirement("services", 1, supply_staff * 1.0);
 
-                Objective_AddRequirement("services", MaxFloat(demand_civic, 0.001) * 1.0, "");
+                Objective_AddRequirement("services", MaxFloat(demand_civic, 0.001) * 1.0, "editor/bottomtab_forcitizens.png");
                 Objective_UpdateRequirement("services", 2, supply_civic * 1.0);
 
-                Objective_AddRequirement("services", MaxFloat(permit_total_demand, 0.001) * 1.0, "");
+                Objective_AddRequirement("services", MaxFloat(permit_total_demand, 0.001) * 1.0, "editor/icon_construction.png");
                 Objective_UpdateRequirement("services", 3, supply_permit * 1.0);
 
-                Objective_AddRequirement("services", MaxFloat(display_reserve_demand, 0.001) * 1.0, "");
+                Objective_AddRequirement("services", MaxFloat(display_reserve_demand, 0.001) * 1.0, "services_icon.png");
                 Objective_UpdateRequirement("services", 4, supply_reserve * 1.0);
             }
             else()
