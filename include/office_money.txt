@@ -178,7 +178,7 @@ include("include/office_roles.txt");
 
 defineFunction(CeilFloatToInt, int, float:ceil_input)
 {
-    if (ceil_input <= 0.0) { return(0); }
+    if (!(ceil_input > 0.0)) { return(0); }
     ceil_value_float = ceil_input;
     ceil_value_int = ModuleInt(ceil_value_float);
     if (ceil_value_float > ceil_value_int * 1.0) { ceil_value_int = ceil_value_int + 1; }
@@ -416,7 +416,7 @@ defineFunction(CalculateSupply, float)
                     bld_services = bld_services + CIVIC_SUPPLY_BASE_UNIVERSITY;
                 }
             }
-            if (VEHICLE_DIFFICULTY > 0.0 & building.nType ? BUILDINGTYPE_AIRPLANE_TOWER & !IsSpaceProgramFacility(i))
+            if (VEHICLE_DIFFICULTY > 0.0 & building.nType ? BUILDINGTYPE_AIRPLANE_TOWER & !(IsSpaceProgramFacility(i)))
             {
                 for (j=0, j<building.nWorkersNum, j=j+1)
                 {
@@ -479,7 +479,7 @@ defineFunction(CalculateSupplies, void)
                 }
             }
 
-            if (station_capacity >= STAFF_ATTENDANT_THRESHOLD)
+            if (!(station_capacity < STAFF_ATTENDANT_THRESHOLD))
             {
                 station_attendants = CeilFloatToInt(station_capacity / STAFF_PASSENGERS_PER_ATTENDANT);
                 demand_staff = demand_staff + station_attendants * STAFF_DEMAND_PER_ATTENDANT;
@@ -523,7 +523,7 @@ defineFunction(CalculateSupplies, void)
                     bld_services = bld_services + CIVIC_SUPPLY_SECRET_POLICE;
                 }
             }
-            elseif (building.nType ? BUILDINGTYPE_AIRPLANE_TOWER & !IsSpaceProgramFacility(i))
+            elseif (building.nType ? BUILDINGTYPE_AIRPLANE_TOWER & !(IsSpaceProgramFacility(i)))
             {
                 for (j=0, j<building.nWorkersNum, j=j+1)
                 {

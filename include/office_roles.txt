@@ -205,7 +205,7 @@ defineFunction(SetBuildingRole, void, int:target_bldg, int:new_role)
 // before or after the script starts.
 defineFunction(ApplyRoleToSelectedBuilding, void, int:requested_role)
 {
-    if (BUREAUCRACY_ENABLED <= 0)
+    if (!(BUREAUCRACY_ENABLED > 0))
     {
         ShowRoleWindow(0, 0);
         returnVoid();
