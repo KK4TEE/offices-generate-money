@@ -483,10 +483,18 @@ defineInstruction(Scenario_ObjectiveClearAll, 1071);
 
 // only for official scenarios
 defineInstruction(Scenario_UnlockNextScenarios, 1083);
+
+// only for official scenarios - opens the scenario-tree (mission select) screen for the current
+// scenario's campaign group, WITHOUT marking the scenario completed and without any unlock/achievement
+// side effects - use this on a failed/not-completed scenario ending instead of Scenario_UnlockNextScenarios
+defineInstruction(Scenario_ShowScenarioTree, 1141);
+
 defineInstruction(Scenario_GetNumberOfRemainingScenarios, 1206, int);
 
 // in - user input iden (get form controls.ini), output 0/1
 defineInstruction(Scenario_GetUserInput, 1075, string, int);
+
+defineInstruction(Scenario_IsGamepadActive, 1140, int);
 
 // out - does user have default controls
 defineInstruction(Scenario_AreUserControlsDefault, 1136, int);
@@ -849,6 +857,18 @@ defineInstruction(Building_GetRailDistributionWagonID, 11030, int, int, int);
 // in - building index; out - number
 defineInstruction(Building_GetNumberOfHeliports, 11032, int, int);
 
+// in - building index, out - building's specific type identifier (e.g. "DLC5_production_rocket_parts_small"); array should be at least char[128]
+defineInstruction(Building_GetTypeIdent, 11033, int, char[]);
+
+// in - building index, in - vehicle/part type identifier, out - total count of that ident currently in production at this building (current production slot + queued rows)
+defineInstruction(Building_ProductionLine_GetIdentCount, 11034, int, string, int);
+
+// in - building 1 index, in - building 2 index, out - 0/1 are the two buildings connected by rail
+defineInstruction(Building_CheckRailConnection, 11035, int, int, int);
+
+// in - building index, out - 0-100 percent complete of the item currently in production at this building (0 if idle)
+defineInstruction(Building_ProductionLine_GetPercentComplete, 11036, int, float);
+
 
 
 //////////////////////////////////////////
@@ -1012,6 +1032,28 @@ defineInstruction(Vehicle_CheckAirplaneConnection, 21019, int, int, int, int, fl
 // "trainbox"
 // "metro"
 defineInstruction(Vehicle_IsPartOfGroup, 21020, int, string, int);
+
+// in - vehicle index, out - rocket part/ship testing status: 0 - not tested, 1 - currently testing, 2 - passed testing
+defineInstruction(Vehicle_GetRocketTested, 21021, int, int);
+
+// in - vehicle index, out - 0/1 has this rocket completed its ascent transition and reached stable orbit
+defineInstruction(Vehicle_GetRocketOnOrbit, 21022, int, int);
+
+// in - vehicle index, out - raw HorseFast value (0 - ground/idle, 1 - in ascent/orbit transition, 2 - deorbit/landed, 10/11 - in-flight failure states)
+defineInstruction(Vehicle_GetHorseFast, 21023, int, int);
+
+// in - vehicle index, out - raw m_iTargetOrbitIndex value (-1 - simple/uncontrolled deorbit, -2 - precise landing deorbit, >=0 - chase target orbit slot, otherwise no deorbit/chase in progress)
+defineInstruction(Vehicle_GetTargetOrbitIndex, 21024, int, int);
+
+// in - vehicle index, out - 0/1 has the rocket's parachute opened (only ever set true on a precise landing deorbit, m_iTargetOrbitIndex == -2)
+defineInstruction(Vehicle_GetParachuteOpen, 21025, int, int);
+
+// in - vehicle index, out - raw m_iVehicleOrbitIndex value (-1 - not currently bound to any orbit slot,
+// >=0 - index of the ORBIT_SLOT this vehicle occupies). Two vehicles sharing the same non-negative value
+// are physically co-orbiting (same proxy the engine itself uses, SOVIET_VEHICLE::Rocket_OrbitSlotIsShared) -
+// this is how a chase/rendezvous launch is told apart from two independently parked ships in unrelated
+// orbits, which would otherwise both read HorseFast==1 / TargetOrbitIndex==-1 identically.
+defineInstruction(Vehicle_GetVehicleOrbitIndex, 21026, int, int);
 
 
 //////////////////////////////////////////
@@ -1190,9 +1232,9 @@ defineStruct(Resources, 104)
 	defineStructVariable(Resources, float, waste_ash);
 	defineStructVariable(Resources, float, waste_mixed);
 	defineStructVariable(Resources, float, service_material);
-	
-	defineStructVariable(Resources, float, _Resources_reserved_16_);
-	defineStructVariable(Resources, float, _Resources_reserved_17_);
+
+	defineStructVariable(Resources, float, kerosene);
+	defineStructVariable(Resources, float, lox);
 	defineStructVariable(Resources, float, _Resources_reserved_18_);
 	defineStructVariable(Resources, float, _Resources_reserved_19_);
 	
