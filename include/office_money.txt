@@ -250,8 +250,7 @@ defineFunction(CalculateOperatorDemand, float)
                 // Rail trains are billed once per train rather than once per
                 // coupled car. The head (locomotive / Track Builder engine) is
                 // charged; the wagons coupled behind it are not.
-                //   - A Track Builder engine (VEHICLESKILL 28) is billed on its
-                //     own capacity only.
+                //   - A Track Builder engine is billed on its own capacity only.
                 //   - A cargo train head is billed once, but the per-ton cost is
                 //     scaled by the WHOLE train's load (the sum of its wagons'
                 //     capacity), so a loaded train still costs more than an empty
@@ -259,7 +258,7 @@ defineFunction(CalculateOperatorDemand, float)
                 //   - A wagon (its nTrain_ParentID points at the head) is skipped.
                 j = vehicle.nSkill[0];
                 l = vehicle.nTrain_ParentID;
-                if(j ? 28)
+                if(j ? VEHICLESKILL_CONSTRUCTION_RAIL_TRACK_LAYER)
                 {
                     // Track Builder engine: bill as one train on its own capacity.
                     vehicles_num_trains = vehicles_num_trains + 1;
@@ -311,12 +310,21 @@ defineFunction(CalculateOperatorDemand, float)
             }
             elseif(vehicle.nVehicleType ? VEHICLETYPE_SHIP)
             {
+                // Ships carry very large loads, so adding their raw tonnage to
+                // the bill (as if they were trucks) dwarfs every other vehicle
+                // cost: a 90t ship alone would demand ~100 services/day, and a
+                // 1750t river cargo ship ~1760. Charge only the fixed ship
+                // overhead plus the per-ton factor, the same shape as rail.
                 vehicles_num_ships = vehicles_num_ships + 1;
-                vehicle_cost = vehicle_cost + BASE_COST_SHIP + COST_SHIP_FACTOR * vehicle_cost;
+                vehicle_cost = BASE_COST_SHIP + COST_SHIP_FACTOR * vehicle_cost;
             }
             elseif(vehicle.nVehicleType ? VEHICLETYPE_AIRPLANE | vehicle.nVehicleType ? VEHICLETYPE_HELICOPTER)
             {
-                vehicle_cost = vehicle_cost + BASE_COST_AIR + COST_AIR_FACTOR * vehicle_cost;
+                // Same overcharge as ships: raw capacity must not be added on
+                // top of the fixed overhead. A 47t cargo plane was billed ~51
+                // services/day instead of ~4.2. Charge the air overhead plus
+                // the per-ton/per-passenger factor only.
+                vehicle_cost = BASE_COST_AIR + COST_AIR_FACTOR * vehicle_cost;
             }
 
             if(vehicle.nBuilding_CurrentID ? vehicle.nBuilding_HomeWorkplaceID & vehicle.nBuilding_CurrentID > 0)
